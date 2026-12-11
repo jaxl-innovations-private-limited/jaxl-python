@@ -690,7 +690,7 @@ jaxl handoffs create \
 {
   "ticket": "<one-shot ticket>",
   "organization_id": 1234,
-  "member_id": 5678,
+  "org_employee_id": 5678,
   "org_member_role": "MEMBER"
 }
 ```
@@ -704,9 +704,11 @@ the ticket crosses that hop, and it is worth nothing seconds later.
 - Needs only `JAXL_API_CREDENTIALS`, and it must be a server-side credential.
 - The user, the organization and the membership are created if missing. A member you
   removed earlier is refused, not re-added.
-- `--owner-email` names the organization; one owner is one organization. For the owner
-  themselves, repeat that address as `--member-email` with `--role MEMBER` — owner is
-  not a role.
+- `--owner-email` names the organization; one owner is one organization. **A new
+  organization is only created by handing over its own owner** — if that owner has none
+  yet, `--member-email` must be the same address, else a `400` and nothing is written.
+  Hand the owner over first with `--role MEMBER` — owner is not a role — then any
+  member.
 - Both addresses must be lowercase. Roles: `MEMBER` is the ordinary agent, `PAYMENT` is
   the org manager — the widest of them, billing and orders plus everything `TEAM` and
   `IVR` grant; see `jaxl handoffs create -h`. On a deployment without the payments app
@@ -724,9 +726,9 @@ the ticket crosses that hop, and it is worth nothing seconds later.
   hold, which may not be the one you sent, and `--role TEAM` for an owner grants nothing.
 - Display `org_member_role` from the response, never your own form value — for an owner
   it is not an echo.
-- `member_id` is an **AppUser** id. To find this member in the organization's employee
-  list, match it against that payload's `app_user_id`, not its `id` — the latter is the
-  employment row and a different number.
+- `org_employee_id` is the employment row's `id` — join on it directly in the
+  organization's employee list. It is not the AppUser id; that one reaches you anyway,
+  as `app.user.app_user_id` in the context the ticket buys.
 - Derive both addresses from your own session, never from user input.
 
 Not [Call Handoff](#call-handoff-transferring-a-call-out-of-your-app), which transfers a

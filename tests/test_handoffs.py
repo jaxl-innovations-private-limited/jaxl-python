@@ -17,10 +17,10 @@ from jaxl.api.client.api.v1 import v1_apps_handoff_create
 from jaxl.api.client.client import Client
 from jaxl.api.client.models.app_handoff_error import AppHandoffError
 from jaxl.api.client.models.org_member_role_enum import OrgMemberRoleEnum
-from jaxl.api.resources.handoffs import _require_lowercase, handoffs_create
+from jaxl.api.resources.handoffs import _require_email, handoffs_create
 
 
-class TestRequireLowercase(unittest.TestCase):
+class TestRequireEmail(unittest.TestCase):
     """Mixed case would hash to a second username, so a second user.
 
     Pure unit tests, no network and no credentials.
@@ -28,17 +28,23 @@ class TestRequireLowercase(unittest.TestCase):
 
     def test_lowercase_passes_through_unchanged(self) -> None:
         self.assertEqual(
-            _require_lowercase("member@example.com"), "member@example.com"
+            _require_email("member@example.com"), "member@example.com"
         )
 
     def test_mixed_case_is_rejected(self) -> None:
         with self.assertRaises(ValueError):
-            _require_lowercase("Member@Example.com")
+            _require_email("Member@Example.com")
 
     def test_the_address_is_not_silently_folded(self) -> None:
         """A rejection, not a repair: the caller is told, not corrected."""
         with self.assertRaises(ValueError):
-            _require_lowercase("MEMBER@EXAMPLE.COM")
+            _require_email("MEMBER@EXAMPLE.COM")
+
+    def test_a_malformed_address_never_reaches_the_server(self) -> None:
+        """The server's answer to one is a body this client cannot parse."""
+        for bad in ("nope", "@example.com", "a@b", "a@b@c.com", "a b@c.com"):
+            with self.subTest(bad), self.assertRaises(ValueError):
+                _require_email(bad)
 
 
 class TestHandoffsCreate(unittest.TestCase):
@@ -136,13 +142,35 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
             {
                 "ticket": "t",
                 "organization_id": 1234,
-                "member_id": 5678,
+                "org_employee_id": 5678,
                 "org_member_role": "TEAM",
             },
         )
         self.assertEqual(out.status_code, 200)
         assert out.parsed is not None
         self.assertEqual(out.parsed.org_member_role, OrgMemberRoleEnum.TEAM)
+
+    def test_the_response_names_the_employment_row(self) -> None:
+        """`org_employee_id` is the id the employee list reports, joinable.
+
+        It replaced an AppUser id, which the first integrator matched
+        against that list and found nothing: the list is keyed on the
+        employment row, so the old number looked up to nobody. Asserting
+        the field by name makes a regeneration that brings it back fail
+        here, rather than in a partner's lookup.
+        """
+        out = self._response(
+            200,
+            {
+                "ticket": "t",
+                "organization_id": 1234,
+                "org_employee_id": 5678,
+                "org_member_role": "MEMBER",
+            },
+        )
+        assert out.parsed is not None
+        self.assertEqual(out.parsed.org_employee_id, 5678)
+        self.assertFalse(hasattr(out.parsed, "member_id"))
 
     def test_a_role_mismatch_names_the_role_as_a_field(self) -> None:
         """A role settled on an earlier handoff is refused, never applied.
@@ -174,6 +202,28 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
             400,
             {
                 "detail": "That member was removed from this organization.",
+                "org_member_role": None,
+            },
+        )
+        self.assertEqual(out.status_code, 400)
+        self.assertIsInstance(out.parsed, AppHandoffError)
+        assert out.parsed is not None
+        self.assertIsNone(out.parsed.org_member_role)
+
+    def test_a_new_org_is_refused_unless_the_owner_is_the_member(self) -> None:
+        """A new tenant is opened by its own owner, or not at all.
+
+        Without the rule one request could name an owner who has never
+        heard of Jaxl and a different member, and create both: a tenant
+        exists, somebody is working inside it, and the person it belongs to
+        was never involved. Nothing is written. The refusal reports no role
+        because no member was provisioned to have one, so it needs no new
+        body -- the same `AppHandoffError` carries it with the field null.
+        """
+        out = self._response(
+            400,
+            {
+                "detail": "A new organization must be created by its own owner.",
                 "org_member_role": None,
             },
         )

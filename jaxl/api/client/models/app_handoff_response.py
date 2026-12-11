@@ -24,11 +24,20 @@ class AppHandoffResponse:
     seconds and it works once. It is deliberately NOT a context -- a context
     carries credentials, and this response is one hop away from a browser.
 
-    `organization_id` and `member_id` are here because this call **creates**
-    things. A provisioning endpoint that returns only an opaque string leaves
-    its caller unable to log, reconcile or support what it just made. Both are
-    safe to return: the channel is server-to-server, and the caller is the
-    credential that owns the App these ids live under.
+    `organization_id` and `org_employee_id` are here because this call
+    **creates** things. A provisioning endpoint that returns only an opaque
+    string leaves its caller unable to log, reconcile or support what it just
+    made. Both are safe to return: the channel is server-to-server, and the
+    caller is the credential that owns the App these ids live under.
+
+    **`org_employee_id` replaced an `AppUser` id, and the swap is the point.**
+    The first integrator to use this tried to match the old number against
+    the employee list and found nothing: that list is keyed on the employment
+    row, and we were handing back the identity instead. Two ids for one
+    person, with the wrong one returned, is a lookup that fails in a way
+    nobody can read. The AppUser id was not lost in the trade -- it arrives
+    with the context, as `app.user.app_user_id` -- so this returns the one
+    that could not be got any other way.
 
     **`org_member_role` echoes the request on purpose, and is still worth
     returning.** It is the integrator's only statement from Jaxl about what
@@ -44,22 +53,22 @@ class AppHandoffResponse:
             ticket (str): One-shot handoff ticket. <br/>Pass to the browser; the browser sends it to /v1/apps/context/.
                 <br/>Valid for seconds and refused on second use.
             organization_id (int): Organization resolved or created for org_owner_email.
-            member_id (int): AppUser id resolved or created for org_member_email. <br/>To find this member in the
-                organization's employee list, match it against that payload's <b>app_user_id</b> -- not its <b>id</b>, which is
-                the employment row and a different number.
+            org_employee_id (int): The member's employment in this organization, by id. <br/>This is the <b>id</b> the
+                organization's employee list reports -- join on it directly. <br/>It is NOT the AppUser id. That one is a Jaxl-
+                internal identity and reaches you anyway, as <b>app.user.app_user_id</b> in the context this ticket buys.
             org_member_role (OrgMemberRoleEnum):
     """
 
     ticket: str
     organization_id: int
-    member_id: int
+    org_employee_id: int
     org_member_role: OrgMemberRoleEnum
     additional_properties: Dict[str, Any] = attr.ib(init=False, factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         ticket = self.ticket
         organization_id = self.organization_id
-        member_id = self.member_id
+        org_employee_id = self.org_employee_id
         org_member_role = self.org_member_role.value
 
         field_dict: Dict[str, Any] = {}
@@ -68,7 +77,7 @@ class AppHandoffResponse:
             {
                 "ticket": ticket,
                 "organization_id": organization_id,
-                "member_id": member_id,
+                "org_employee_id": org_employee_id,
                 "org_member_role": org_member_role,
             }
         )
@@ -82,14 +91,14 @@ class AppHandoffResponse:
 
         organization_id = d.pop("organization_id")
 
-        member_id = d.pop("member_id")
+        org_employee_id = d.pop("org_employee_id")
 
         org_member_role = OrgMemberRoleEnum(d.pop("org_member_role"))
 
         app_handoff_response = cls(
             ticket=ticket,
             organization_id=organization_id,
-            member_id=member_id,
+            org_employee_id=org_employee_id,
             org_member_role=org_member_role,
         )
 

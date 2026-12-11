@@ -34,9 +34,12 @@ class AppHandoffRequestRequest:
 
         Attributes:
             org_owner_email (str): Email of the organization's owner. <br/>Identifies the organization; one owner is one
-                organization. <br/>The organization is created if the owner has none yet.
+                organization. <br/>The organization is created if the owner has none yet -- but only when org_member_email is
+                this same address. See below.
             org_member_email (str): Email of the member this handoff is for. <br/>Created and added to the organization if
-                not a member yet.
+                not a member yet. <br/><b>Must equal org_owner_email on the handoff that CREATES the organization.</b> A new
+                tenant has to be opened by its own owner, so hand the owner over first; after that, any member. Refused with 400
+                otherwise.
             org_member_role (OrgMemberRoleEnum):
     """
 

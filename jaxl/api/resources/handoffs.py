@@ -21,10 +21,19 @@ from jaxl.api.client.models.org_member_role_enum import OrgMemberRoleEnum
 from jaxl.api.client.types import Response
 
 
-def _require_lowercase(email: str) -> str:
+def _require_email(email: str) -> str:
+    """Lowercase, because mixed case hashes to a second user.
 
+    The shape is checked here because the server answers a malformed
+    address with DRF's own `{field: [...]}` body, which this client cannot
+    parse: `AppHandoffError` requires `detail`, so it raises instead of
+    reporting what went wrong.
+    """
     if email != email.lower():
         raise ValueError(f"email must be lowercase, got {email!r}")
+    local, _, domain = email.partition("@")
+    if not local or "." not in domain or "@" in domain or " " in email:
+        raise ValueError(f"not an email address: {email!r}")
     return email
 
 
@@ -35,8 +44,8 @@ def handoffs_create(
     """
 
     role = OrgMemberRoleEnum(args["role"])
-    owner_email = _require_lowercase(args["owner_email"])
-    member_email = _require_lowercase(args["member_email"])
+    owner_email = _require_email(args["owner_email"])
+    member_email = _require_email(args["member_email"])
     return v1_apps_handoff_create.sync_detailed(
         client=jaxl_api_client(
             JaxlApiModule.ACCOUNT,
@@ -64,16 +73,18 @@ def _subparser(parser: argparse.ArgumentParser) -> None:
     create_parser.add_argument(
         "--owner-email",
         required=True,
-        type=_require_lowercase,
+        type=_require_email,
         help="Email of the organization's owner. "
         + "Identifies the organization; one owner is one organization.",
     )
     create_parser.add_argument(
         "--member-email",
         required=True,
-        type=_require_lowercase,
+        type=_require_email,
         help="Email of the member to hand over. "
-        + "Pass the owner's own address here to hand over the owner.",
+        + "Must equal --owner-email on the handoff that creates the "
+        + "organization: a new tenant is opened by its own owner, so hand the "
+        + "owner over first, then any member. Refused 400 otherwise.",
     )
     create_parser.add_argument(
         "--role",
@@ -86,6 +97,9 @@ def _subparser(parser: argparse.ArgumentParser) -> None:
     create_parser.set_defaults(
         func=handoffs_create,
         _arg_keys=["owner_email", "member_email", "role"],
+        # A server mints handoffs, so a refusal must not exit 0. Opted in
+        # here, not in the CLI, so no other resource changes.
+        _report_failure=True,
     )
 
 

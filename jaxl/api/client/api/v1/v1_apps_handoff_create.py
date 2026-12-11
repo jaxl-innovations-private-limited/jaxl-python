@@ -129,6 +129,15 @@ def sync_detailed(
     is how an integrator names its own tenant, so it must be sent, and
     nothing they could put in `org_member_role` is reliably right.
 
+    **A new organization may only be created by handing over its own
+    owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
+    organization yet, `org_member_email` must be the same address --
+    otherwise this is a 400 and nothing is written. Without the rule, one
+    request could name an owner who has never heard of Jaxl and a
+    different member, and create both: a tenant exists, somebody is
+    working inside it, and the person it belongs to was never involved.
+    Once the organization exists, any member may be handed over.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -230,6 +239,15 @@ def sync(
     is how an integrator names its own tenant, so it must be sent, and
     nothing they could put in `org_member_role` is reliably right.
 
+    **A new organization may only be created by handing over its own
+    owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
+    organization yet, `org_member_email` must be the same address --
+    otherwise this is a 400 and nothing is written. Without the rule, one
+    request could name an owner who has never heard of Jaxl and a
+    different member, and create both: a tenant exists, somebody is
+    working inside it, and the person it belongs to was never involved.
+    Once the organization exists, any member may be handed over.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -323,6 +341,15 @@ async def asyncio_detailed(
     caller for a value they cannot know in advance -- the owner's address
     is how an integrator names its own tenant, so it must be sent, and
     nothing they could put in `org_member_role` is reliably right.
+
+    **A new organization may only be created by handing over its own
+    owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
+    organization yet, `org_member_email` must be the same address --
+    otherwise this is a 400 and nothing is written. Without the rule, one
+    request could name an owner who has never heard of Jaxl and a
+    different member, and create both: a tenant exists, somebody is
+    working inside it, and the person it belongs to was never involved.
+    Once the organization exists, any member may be handed over.
 
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
@@ -422,6 +449,15 @@ async def asyncio(
     caller for a value they cannot know in advance -- the owner's address
     is how an integrator names its own tenant, so it must be sent, and
     nothing they could put in `org_member_role` is reliably right.
+
+    **A new organization may only be created by handing over its own
+    owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
+    organization yet, `org_member_email` must be the same address --
+    otherwise this is a 400 and nothing is written. Without the rule, one
+    request could name an owner who has never heard of Jaxl and a
+    different member, and create both: a tenant exists, somebody is
+    working inside it, and the person it belongs to was never involved.
+    Once the organization exists, any member may be handed over.
 
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
