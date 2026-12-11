@@ -12,6 +12,9 @@ with or without modification, is strictly prohibited.
 from .address_provider import AddressProvider
 from .address_provider_status_enum import AddressProviderStatusEnum
 from .analytic import Analytic
+from .app_handoff_error import AppHandoffError
+from .app_handoff_request_request import AppHandoffRequestRequest
+from .app_handoff_response import AppHandoffResponse
 from .app_price import AppPrice
 from .app_user import AppUser
 from .available_phone_number import AvailablePhoneNumber
@@ -119,6 +122,7 @@ from .location import Location
 from .next_or_cta_request import NextOrCTARequest
 from .nimbus_post_auth_request_request import NimbusPostAuthRequestRequest
 from .order_status_enum import OrderStatusEnum
+from .org_member_role_enum import OrgMemberRoleEnum
 from .organization import Organization
 from .organization_employee import OrganizationEmployee
 from .organization_employee_preferences import OrganizationEmployeePreferences
@@ -231,6 +235,9 @@ __all__ = (
     "AddressProvider",
     "AddressProviderStatusEnum",
     "Analytic",
+    "AppHandoffError",
+    "AppHandoffRequestRequest",
+    "AppHandoffResponse",
     "AppPrice",
     "AppUser",
     "AvailablePhoneNumber",
@@ -334,6 +341,7 @@ __all__ = (
     "NextOrCTARequest",
     "NimbusPostAuthRequestRequest",
     "OrderStatusEnum",
+    "OrgMemberRoleEnum",
     "Organization",
     "OrganizationEmployee",
     "OrganizationEmployeePreferences",

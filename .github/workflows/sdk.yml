@@ -40,6 +40,10 @@ jobs:
           source .venv/bin/activate
           PYTHONPATH=. pylint jaxl/api
           PYTHONPATH=. pylint examples
+      - name: Run tests
+        run: |
+          source .venv/bin/activate
+          PYTHONPATH=. python -m unittest discover -s tests
       - name: Generate docs
         run: |
           source .venv/bin/activate
