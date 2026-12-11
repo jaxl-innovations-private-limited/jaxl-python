@@ -693,20 +693,32 @@ the ticket crosses that hop, and it is worth nothing seconds later.
 
 - Valid for seconds, works once. Mint it immediately before rendering the page that
   carries it, never before a redirect.
-- Needs only `JAXL_API_CREDENTIALS`, and it must be a server-side credential. No
-  `JAXL_API_AUTH_TOKEN`: this call is authenticated by your App credential alone and
-  carries no user.
+- Needs only `JAXL_API_CREDENTIALS`, and it must be a server-side credential.
 - The user, the organization and the membership are created if missing. A member you
   removed earlier is refused, not re-added.
 - `--owner-email` names the organization; one owner is one organization. For the owner
   themselves, repeat that address as `--member-email` with `--role MEMBER` — owner is
   not a role.
 - Both addresses must be lowercase. Roles: `MEMBER` is the ordinary agent, `PAYMENT` is
-  the org manager; see `jaxl handoffs create -h`.
+  the org manager — the widest of them, billing and orders plus everything `TEAM` and
+  `IVR` grant; see `jaxl handoffs create -h`. On a deployment without the payments app
+  installed, `PAYMENT` is refused with a `400` carrying no role, so it is distinct from
+  the role-mismatch `400` below, which names one.
 - The role is settled on a member's **first** handoff; later ones are logins and change
   nothing. A different role for an existing member is a `400` — this call cannot promote
-  or demote anybody. Display `org_member_role` from the response, not your own form
-  value: they agree only on a `200`.
+  or demote anybody. That `400` is typed: `parsed` is an `AppHandoffError` whose
+  `org_member_role` is the role they already hold, so re-sending with that value
+  succeeds. Read that field, not `detail` — its wording is not a contract. Refusals with
+  no role to report, a removed member say, use the same body with the field `null`.
+- **The owner is the exception: always a `200`.** A handoff cannot set an owner's role —
+  they became an employee when their organization was created, and only the handoff that
+  provisions somebody grants a role. So the answer reports whatever role they already
+  hold, which may not be the one you sent, and `--role TEAM` for an owner grants nothing.
+- Display `org_member_role` from the response, never your own form value — for an owner
+  it is not an echo.
+- `member_id` is an **AppUser** id. To find this member in the organization's employee
+  list, match it against that payload's `app_user_id`, not its `id` — the latter is the
+  employment row and a different number.
 - Derive both addresses from your own session, never from user input.
 
 Not [Call Handoff](#call-handoff-transferring-a-call-out-of-your-app), which transfers a

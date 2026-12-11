@@ -15,6 +15,7 @@ from unittest import mock
 
 from jaxl.api.client.api.v1 import v1_apps_handoff_create
 from jaxl.api.client.client import Client
+from jaxl.api.client.models.app_handoff_error import AppHandoffError
 from jaxl.api.client.models.org_member_role_enum import OrgMemberRoleEnum
 from jaxl.api.resources.handoffs import _require_lowercase, handoffs_create
 
@@ -108,11 +109,12 @@ class TestHandoffsCreate(unittest.TestCase):
 
 
 class TestWhatComesBackFromTheServer(unittest.TestCase):
-    """Only `200` is a parsed shape; everything else is handed over unread.
+    """`200` and `400` are both parsed; anything else is handed over unread.
 
-    A 400 names the field it rejected -- a role that does not match the
-    member's existing one, say -- and a 403 is uniform by design. Neither is
-    for this layer to interpret, so both must survive with body intact.
+    The 400 is an `AppHandoffError`, which names the role as a field rather
+    than only inside the English of `detail`. That is what these assert: the
+    role arrives typed, off the field, on a refusal as well as on a success,
+    so a caller never needs a regular expression over our wording.
     """
 
     def _response(self, status: int, body: Any) -> Any:
@@ -126,7 +128,8 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
 
         It is the only statement from Jaxl about what the member IS, so a
         caller that renders its own form value instead is rendering what it
-        asked for. They agree only here, on a 200.
+        asked for. For an organization's owner the two need not agree even on
+        a 200: handoff reads an owner's role rather than setting it.
         """
         out = self._response(
             200,
@@ -141,24 +144,43 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
         assert out.parsed is not None
         self.assertEqual(out.parsed.org_member_role, OrgMemberRoleEnum.TEAM)
 
-    def test_a_role_mismatch_keeps_its_status_and_body(self) -> None:
+    def test_a_role_mismatch_names_the_role_as_a_field(self) -> None:
         """A role settled on an earlier handoff is refused, never applied.
 
-        The body is shaped as DRF shapes a field error, which is a guess:
-        this asserts only that the bytes survive, which holds whatever
-        shape the server picks.
+        Recovering is re-sending with the role the body names, so this
+        asserts that field and not `detail`, whose wording is not a
+        contract and must stay free to improve.
         """
         out = self._response(
             400,
             {
-                "org_member_role": [
-                    "org_member_role does not match this member's role: TEAM"
-                ]
+                "detail": "org_member_role does not match this member's role: PAYMENT",
+                "org_member_role": "PAYMENT",
             },
         )
         self.assertEqual(out.status_code, 400)
-        self.assertIsNone(out.parsed)
-        self.assertIn(b"does not match this member's role: TEAM", out.content)
+        self.assertIsInstance(out.parsed, AppHandoffError)
+        assert out.parsed is not None
+        self.assertEqual(out.parsed.org_member_role, OrgMemberRoleEnum.PAYMENT)
+
+    def test_a_refusal_with_no_role_to_report_carries_none(self) -> None:
+        """One shape for every refusal, so the key is there holding null.
+
+        A removed member is refused rather than resurrected, and no role is
+        the answer to that -- a uniform body with a null in it is easier to
+        consume than one whose keys depend on which refusal came back.
+        """
+        out = self._response(
+            400,
+            {
+                "detail": "That member was removed from this organization.",
+                "org_member_role": None,
+            },
+        )
+        self.assertEqual(out.status_code, 400)
+        self.assertIsInstance(out.parsed, AppHandoffError)
+        assert out.parsed is not None
+        self.assertIsNone(out.parsed.org_member_role)
 
     def test_a_refusal_is_not_raised(self) -> None:
         """`raise_on_unexpected_status` is False, so the caller decides."""

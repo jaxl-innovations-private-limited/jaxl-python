@@ -8,12 +8,13 @@ with or without modification, is strictly prohibited.
 """
 
 from http import HTTPStatus
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Union
 
 import httpx
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
+from ...models.app_handoff_error import AppHandoffError
 from ...models.app_handoff_request_request import AppHandoffRequestRequest
 from ...models.app_handoff_response import AppHandoffResponse
 from ...types import Response
@@ -43,11 +44,15 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: Client, response: httpx.Response
-) -> Optional[AppHandoffResponse]:
+) -> Optional[Union[AppHandoffError, AppHandoffResponse]]:
     if response.status_code == HTTPStatus.OK:
         response_200 = AppHandoffResponse.from_dict(response.json())
 
         return response_200
+    if response.status_code == HTTPStatus.BAD_REQUEST:
+        response_400 = AppHandoffError.from_dict(response.json())
+
+        return response_400
     if client.raise_on_unexpected_status:
         raise errors.UnexpectedStatus(f"Unexpected status code: {response.status_code}")
     else:
@@ -56,7 +61,7 @@ def _parse_response(
 
 def _build_response(
     *, client: Client, response: httpx.Response
-) -> Response[AppHandoffResponse]:
+) -> Response[Union[AppHandoffError, AppHandoffResponse]]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -69,7 +74,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     json_body: AppHandoffRequestRequest,
-) -> Response[AppHandoffResponse]:
+) -> Response[Union[AppHandoffError, AppHandoffResponse]]:
     """Provision an integrator's user and hand back a one-shot ticket.
 
     This is step one of two, and the split is the security property, not
@@ -106,6 +111,24 @@ def sync_detailed(
     carries `org_member_role` so an integrator displays what the member
     IS rather than what its own form collected.
 
+    **That 400 names the role as a field, not only in a sentence.** The
+    body is `AppHandoffErrorSerializer`: `org_member_role` holds the role
+    the member already has, so recovering is re-sending the request with
+    that value rather than parsing English out of `detail`.
+
+    **The organization's OWNER is outside the rule, because handoff has
+    never been able to set an owner's role.** The owner is made an
+    employee of their own organization at the moment the organization is
+    created, so no handoff is ever the one that provisions them -- and a
+    role can only be granted by the handoff that does. Their role is
+    therefore read and reported, not decided: an owner's handoff always
+    succeeds and answers with whatever they hold (`MEMBER` for an
+    organization we just created, whatever Jaxl's own tooling granted for
+    one that already existed). Refusing them instead would charge the
+    caller for a value they cannot know in advance -- the owner's address
+    is how an integrator names its own tenant, so it must be sent, and
+    nothing they could put in `org_member_role` is reliably right.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -132,7 +155,7 @@ def sync_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AppHandoffResponse]
+        Response[Union[AppHandoffError, AppHandoffResponse]]
     """
 
     kwargs = _get_kwargs(
@@ -152,7 +175,7 @@ def sync(
     *,
     client: AuthenticatedClient,
     json_body: AppHandoffRequestRequest,
-) -> Optional[AppHandoffResponse]:
+) -> Optional[Union[AppHandoffError, AppHandoffResponse]]:
     """Provision an integrator's user and hand back a one-shot ticket.
 
     This is step one of two, and the split is the security property, not
@@ -189,6 +212,24 @@ def sync(
     carries `org_member_role` so an integrator displays what the member
     IS rather than what its own form collected.
 
+    **That 400 names the role as a field, not only in a sentence.** The
+    body is `AppHandoffErrorSerializer`: `org_member_role` holds the role
+    the member already has, so recovering is re-sending the request with
+    that value rather than parsing English out of `detail`.
+
+    **The organization's OWNER is outside the rule, because handoff has
+    never been able to set an owner's role.** The owner is made an
+    employee of their own organization at the moment the organization is
+    created, so no handoff is ever the one that provisions them -- and a
+    role can only be granted by the handoff that does. Their role is
+    therefore read and reported, not decided: an owner's handoff always
+    succeeds and answers with whatever they hold (`MEMBER` for an
+    organization we just created, whatever Jaxl's own tooling granted for
+    one that already existed). Refusing them instead would charge the
+    caller for a value they cannot know in advance -- the owner's address
+    is how an integrator names its own tenant, so it must be sent, and
+    nothing they could put in `org_member_role` is reliably right.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -215,7 +256,7 @@ def sync(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AppHandoffResponse]
+        Response[Union[AppHandoffError, AppHandoffResponse]]
     """
 
     return sync_detailed(
@@ -228,7 +269,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     json_body: AppHandoffRequestRequest,
-) -> Response[AppHandoffResponse]:
+) -> Response[Union[AppHandoffError, AppHandoffResponse]]:
     """Provision an integrator's user and hand back a one-shot ticket.
 
     This is step one of two, and the split is the security property, not
@@ -265,6 +306,24 @@ async def asyncio_detailed(
     carries `org_member_role` so an integrator displays what the member
     IS rather than what its own form collected.
 
+    **That 400 names the role as a field, not only in a sentence.** The
+    body is `AppHandoffErrorSerializer`: `org_member_role` holds the role
+    the member already has, so recovering is re-sending the request with
+    that value rather than parsing English out of `detail`.
+
+    **The organization's OWNER is outside the rule, because handoff has
+    never been able to set an owner's role.** The owner is made an
+    employee of their own organization at the moment the organization is
+    created, so no handoff is ever the one that provisions them -- and a
+    role can only be granted by the handoff that does. Their role is
+    therefore read and reported, not decided: an owner's handoff always
+    succeeds and answers with whatever they hold (`MEMBER` for an
+    organization we just created, whatever Jaxl's own tooling granted for
+    one that already existed). Refusing them instead would charge the
+    caller for a value they cannot know in advance -- the owner's address
+    is how an integrator names its own tenant, so it must be sent, and
+    nothing they could put in `org_member_role` is reliably right.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -291,7 +350,7 @@ async def asyncio_detailed(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AppHandoffResponse]
+        Response[Union[AppHandoffError, AppHandoffResponse]]
     """
 
     kwargs = _get_kwargs(
@@ -309,7 +368,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     json_body: AppHandoffRequestRequest,
-) -> Optional[AppHandoffResponse]:
+) -> Optional[Union[AppHandoffError, AppHandoffResponse]]:
     """Provision an integrator's user and hand back a one-shot ticket.
 
     This is step one of two, and the split is the security property, not
@@ -346,6 +405,24 @@ async def asyncio(
     carries `org_member_role` so an integrator displays what the member
     IS rather than what its own form collected.
 
+    **That 400 names the role as a field, not only in a sentence.** The
+    body is `AppHandoffErrorSerializer`: `org_member_role` holds the role
+    the member already has, so recovering is re-sending the request with
+    that value rather than parsing English out of `detail`.
+
+    **The organization's OWNER is outside the rule, because handoff has
+    never been able to set an owner's role.** The owner is made an
+    employee of their own organization at the moment the organization is
+    created, so no handoff is ever the one that provisions them -- and a
+    role can only be granted by the handoff that does. Their role is
+    therefore read and reported, not decided: an owner's handoff always
+    succeeds and answers with whatever they hold (`MEMBER` for an
+    organization we just created, whatever Jaxl's own tooling granted for
+    one that already existed). Refusing them instead would charge the
+    caller for a value they cannot know in advance -- the owner's address
+    is how an integrator names its own tenant, so it must be sent, and
+    nothing they could put in `org_member_role` is reliably right.
+
     A removed member is **refused**, not resurrected. Rejoining somebody
     who was taken out of an organization is a decision for whoever
     removed them, and it must not be reachable by replaying the request
@@ -372,7 +449,7 @@ async def asyncio(
         httpx.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[AppHandoffResponse]
+        Response[Union[AppHandoffError, AppHandoffResponse]]
     """
 
     return (

@@ -44,7 +44,9 @@ class AppHandoffResponse:
             ticket (str): One-shot handoff ticket. <br/>Pass to the browser; the browser sends it to /v1/apps/context/.
                 <br/>Valid for seconds and refused on second use.
             organization_id (int): Organization resolved or created for org_owner_email.
-            member_id (int): AppUser id resolved or created for org_member_email.
+            member_id (int): AppUser id resolved or created for org_member_email. <br/>To find this member in the
+                organization's employee list, match it against that payload's <b>app_user_id</b> -- not its <b>id</b>, which is
+                the employment row and a different number.
             org_member_role (OrgMemberRoleEnum):
     """
 
