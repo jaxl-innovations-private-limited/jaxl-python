@@ -11,8 +11,6 @@ from typing import Any, Dict, List, Type, TypeVar
 
 import attr
 
-from ..models.org_member_role_enum import OrgMemberRoleEnum
-
 T = TypeVar("T", bound="AppHandoffResponse")
 
 
@@ -56,20 +54,24 @@ class AppHandoffResponse:
             org_employee_id (int): The member's employment in this organization, by id. <br/>This is the <b>id</b> the
                 organization's employee list reports -- join on it directly. <br/>It is NOT the AppUser id. That one is a Jaxl-
                 internal identity and reaches you anyway, as <b>app.user.app_user_id</b> in the context this ticket buys.
-            org_member_role (OrgMemberRoleEnum):
+            org_member_role (str): The role the member actually holds, after this call, <b>in the same vocabulary you
+                sent</b>. <br/>Always equal to the org_member_role sent, because a role is settled on a member's first handoff
+                and never changed by a later one: a handoff that sends a different role is refused with 400 rather than applied.
+                <br/><b>No member is exempt, the organization owner included.</b> <br/>Display THIS value, not the one your own
+                UI collected -- it is what Jaxl holds, which is the value the two sides have to agree on.
     """
 
     ticket: str
     organization_id: int
     org_employee_id: int
-    org_member_role: OrgMemberRoleEnum
+    org_member_role: str
     additional_properties: Dict[str, Any] = attr.ib(init=False, factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         ticket = self.ticket
         organization_id = self.organization_id
         org_employee_id = self.org_employee_id
-        org_member_role = self.org_member_role.value
+        org_member_role = self.org_member_role
 
         field_dict: Dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -93,7 +95,7 @@ class AppHandoffResponse:
 
         org_employee_id = d.pop("org_employee_id")
 
-        org_member_role = OrgMemberRoleEnum(d.pop("org_member_role"))
+        org_member_role = d.pop("org_member_role")
 
         app_handoff_response = cls(
             ticket=ticket,

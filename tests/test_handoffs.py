@@ -16,7 +16,6 @@ from unittest import mock
 from jaxl.api.client.api.v1 import v1_apps_handoff_create
 from jaxl.api.client.client import Client
 from jaxl.api.client.models.app_handoff_error import AppHandoffError
-from jaxl.api.client.models.org_member_role_enum import OrgMemberRoleEnum
 from jaxl.api.resources.handoffs import _require_email, handoffs_create
 
 
@@ -71,19 +70,23 @@ class TestHandoffsCreate(unittest.TestCase):
         body = endpoint.sync_detailed.call_args.kwargs["json_body"]
         self.assertEqual(body.org_owner_email, "owner@example.com")
         self.assertEqual(body.org_member_email, "agent@example.com")
-        self.assertEqual(body.org_member_role, OrgMemberRoleEnum.MEMBER)
+        self.assertEqual(body.org_member_role, "MEMBER")
 
-    def test_role_is_sent_as_the_enum_not_a_string(self) -> None:
-        """A typo must fail here rather than reach the server as a 400."""
-        _, endpoint = self._call(self._valid())
-        body = endpoint.sync_detailed.call_args.kwargs["json_body"]
-        self.assertIsInstance(body.org_member_role, OrgMemberRoleEnum)
+    def test_an_applications_own_word_is_sent_through_unchanged(self) -> None:
+        """Which words are legal belongs to the application, not to us.
 
-    def test_unknown_role_is_refused_before_any_request(self) -> None:
+        An application configured with its own vocabulary accepts only those
+        words, and Jaxl's names stop being accepted for it -- so a client
+        that checked the outgoing value against Jaxl's set would refuse the
+        only words that application takes. The refusal has to come from the
+        server, which answers an unrecognised word with a 400 listing the
+        words it does accept.
+        """
         args = self._valid()
-        args["role"] = "MANAGER"
-        with self.assertRaises(ValueError):
-            self._call(args)
+        args["role"] = "manager"
+        _, endpoint = self._call(args)
+        body = endpoint.sync_detailed.call_args.kwargs["json_body"]
+        self.assertEqual(body.org_member_role, "manager")
 
     def test_missing_role_is_a_caller_bug(self) -> None:
         """Absent is not shorthand for MEMBER: the wire field is required."""
@@ -119,8 +122,8 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
 
     The 400 is an `AppHandoffError`, which names the role as a field rather
     than only inside the English of `detail`. That is what these assert: the
-    role arrives typed, off the field, on a refusal as well as on a success,
-    so a caller never needs a regular expression over our wording.
+    role arrives off that field, on a refusal as well as on a success, so a
+    caller never needs a regular expression over our wording.
     """
 
     def _response(self, status: int, body: Any) -> Any:
@@ -129,13 +132,13 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
             response=httpx.Response(status, json=body),
         )
 
-    def test_the_role_is_read_back_as_an_enum(self) -> None:
-        """The server's role, not the caller's -- and typed, not a string.
+    def test_the_role_is_read_back_off_the_field(self) -> None:
+        """The server's role, in the vocabulary the request used.
 
         It is the only statement from Jaxl about what the member IS, so a
         caller that renders its own form value instead is rendering what it
-        asked for. For an organization's owner the two need not agree even on
-        a 200: handoff reads an owner's role rather than setting it.
+        asked for. No member is exempt from the settled role, the
+        organization's owner included.
         """
         out = self._response(
             200,
@@ -148,7 +151,7 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
         )
         self.assertEqual(out.status_code, 200)
         assert out.parsed is not None
-        self.assertEqual(out.parsed.org_member_role, OrgMemberRoleEnum.TEAM)
+        self.assertEqual(out.parsed.org_member_role, "TEAM")
 
     def test_the_response_names_the_employment_row(self) -> None:
         """`org_employee_id` is the id the employee list reports, joinable.
@@ -189,7 +192,7 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
         self.assertEqual(out.status_code, 400)
         self.assertIsInstance(out.parsed, AppHandoffError)
         assert out.parsed is not None
-        self.assertEqual(out.parsed.org_member_role, OrgMemberRoleEnum.PAYMENT)
+        self.assertEqual(out.parsed.org_member_role, "PAYMENT")
 
     def test_a_refusal_with_no_role_to_report_carries_none(self) -> None:
         """One shape for every refusal, so the key is there holding null.

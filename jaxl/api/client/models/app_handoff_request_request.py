@@ -11,8 +11,6 @@ from typing import Any, Dict, List, Type, TypeVar
 
 import attr
 
-from ..models.org_member_role_enum import OrgMemberRoleEnum
-
 T = TypeVar("T", bound="AppHandoffRequestRequest")
 
 
@@ -40,18 +38,30 @@ class AppHandoffRequestRequest:
                 not a member yet. <br/><b>Must equal org_owner_email on the handoff that CREATES the organization.</b> A new
                 tenant has to be opened by its own owner, so hand the owner over first; after that, any member. Refused with 400
                 otherwise.
-            org_member_role (OrgMemberRoleEnum):
+            org_member_role (str): The member's role. Required. <br/><b>Which words are legal depends on your
+                application.</b> By default they are Jaxl's own role names, below. An application may instead be configured with
+                its OWN role vocabulary, and then those words are the only ones it accepts -- Jaxl's names stop being accepted
+                for it, so the two sets never overlap. Either way a 400 on an unrecognised word <b>lists the words your
+                application accepts</b>, so one refusal tells you the set.<br/>Jaxl's own names: <br/>MEMBER is an ordinary
+                agent and grants no extra permissions.<br/>TEAM grants team administration; IVR grants call-menu
+                administration.<br/>PAYMENT is the <b>org manager</b> role -- the same role Jaxl's own tooling grants for it. It
+                is the widest of these: billing and orders, plus everything TEAM and IVR grant. Refused with 400 on a deployment
+                without the payments app installed.<br/><b>The organization owner is not exempt.</b> To hand over the owner,
+                send their address as both org_owner_email and org_member_email with the role they actually hold. For an
+                organization THIS endpoint created that is the ordinary no-extra-permissions value -- MEMBER by default, or
+                whichever of your own words maps onto it. For one that already existed in Jaxl it is whatever Jaxl granted,
+                which you cannot read: send your best guess and the 400 will name the right value in its org_member_role field.
     """
 
     org_owner_email: str
     org_member_email: str
-    org_member_role: OrgMemberRoleEnum
+    org_member_role: str
     additional_properties: Dict[str, Any] = attr.ib(init=False, factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         org_owner_email = self.org_owner_email
         org_member_email = self.org_member_email
-        org_member_role = self.org_member_role.value
+        org_member_role = self.org_member_role
 
         field_dict: Dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -72,7 +82,7 @@ class AppHandoffRequestRequest:
 
         org_member_email = d.pop("org_member_email")
 
-        org_member_role = OrgMemberRoleEnum(d.pop("org_member_role"))
+        org_member_role = d.pop("org_member_role")
 
         app_handoff_request_request = cls(
             org_owner_email=org_owner_email,

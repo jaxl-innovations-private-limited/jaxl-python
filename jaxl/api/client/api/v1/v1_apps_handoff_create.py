@@ -93,12 +93,23 @@ def sync_detailed(
 
     Everything missing is created on the way: the `User`, the `AppUser`,
     the `Organization` for the owner, and the member's accepted
-    employment. `org_member_role` is **required** and drawn from Jaxl's
-    own fixed role set -- an integrator picks from it rather than
-    defining roles of its own. (It was optional once; the serializer's
-    `required` list is the contract, and drf-spectacular publishes it, so
-    this sentence saying otherwise contradicted the same schema document
-    it appears in.)
+    employment. `org_member_role` is **required**. (It was optional once;
+    the serializer's `required` list is the contract, and drf-spectacular
+    publishes it, so this sentence saying otherwise contradicted the same
+    schema document it appears in.)
+
+    **An integrator may name roles in its own words**
+    (founder-decided, 2026-12-14). By default the field takes Jaxl's own
+    role names. An application can instead be configured with its OWN
+    role vocabulary, and then those words are the only ones it accepts --
+    Jaxl's names stop being accepted for it, so one member can never be
+    settled under two spellings of the same role. The translation is
+    ours, both ways: the role in the 200, and the role named in a 400,
+    come back in the SAME vocabulary the request used. That is why this
+    field is a string and not an enum in the schema -- the legal set is a
+    property of the application, which one schema document generated for
+    every caller cannot express. A 400 on an unrecognised word lists the
+    words that application accepts.
 
     **The role is settled on a member's first handoff and never changed
     by a later one** (founder-decided, 2026-12-10). The first handoff is
@@ -116,18 +127,25 @@ def sync_detailed(
     the member already has, so recovering is re-sending the request with
     that value rather than parsing English out of `detail`.
 
-    **The organization's OWNER is outside the rule, because handoff has
-    never been able to set an owner's role.** The owner is made an
-    employee of their own organization at the moment the organization is
-    created, so no handoff is ever the one that provisions them -- and a
-    role can only be granted by the handoff that does. Their role is
-    therefore read and reported, not decided: an owner's handoff always
-    succeeds and answers with whatever they hold (`MEMBER` for an
-    organization we just created, whatever Jaxl's own tooling granted for
-    one that already existed). Refusing them instead would charge the
-    caller for a value they cannot know in advance -- the owner's address
-    is how an integrator names its own tenant, so it must be sent, and
-    nothing they could put in `org_member_role` is reliably right.
+    **The organization's OWNER is inside the rule, like every other
+    member** (founder-decided, 2026-12-14). The point of settling a role
+    is that Jaxl's view of a member and the integrator's view agree, and
+    an exemption for the member with the widest permissions is the one
+    exemption that undoes it. Send the role the owner holds and the
+    handoff succeeds; send a different one and it is a 400, exactly as
+    for anybody else.
+
+    Handoff still cannot *set* an owner's role -- the owner is made an
+    employee of their own organization at the moment it is created, so no
+    handoff is ever the one that provisions them, and only that handoff
+    can grant. So their role is always the derived one: the ordinary
+    no-extra-permissions role for an organization this endpoint just
+    created (`MEMBER`, or whichever of the integrator's own words maps
+    onto it), whatever Jaxl's own tooling granted for one that already
+    existed. The second shape is the only
+    one an integrator cannot predict, and the 400 names the value in its
+    `org_member_role` field -- one informed retry, against organizations
+    Jaxl created rather than any this endpoint provisions.
 
     **A new organization may only be created by handing over its own
     owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
@@ -203,12 +221,23 @@ def sync(
 
     Everything missing is created on the way: the `User`, the `AppUser`,
     the `Organization` for the owner, and the member's accepted
-    employment. `org_member_role` is **required** and drawn from Jaxl's
-    own fixed role set -- an integrator picks from it rather than
-    defining roles of its own. (It was optional once; the serializer's
-    `required` list is the contract, and drf-spectacular publishes it, so
-    this sentence saying otherwise contradicted the same schema document
-    it appears in.)
+    employment. `org_member_role` is **required**. (It was optional once;
+    the serializer's `required` list is the contract, and drf-spectacular
+    publishes it, so this sentence saying otherwise contradicted the same
+    schema document it appears in.)
+
+    **An integrator may name roles in its own words**
+    (founder-decided, 2026-12-14). By default the field takes Jaxl's own
+    role names. An application can instead be configured with its OWN
+    role vocabulary, and then those words are the only ones it accepts --
+    Jaxl's names stop being accepted for it, so one member can never be
+    settled under two spellings of the same role. The translation is
+    ours, both ways: the role in the 200, and the role named in a 400,
+    come back in the SAME vocabulary the request used. That is why this
+    field is a string and not an enum in the schema -- the legal set is a
+    property of the application, which one schema document generated for
+    every caller cannot express. A 400 on an unrecognised word lists the
+    words that application accepts.
 
     **The role is settled on a member's first handoff and never changed
     by a later one** (founder-decided, 2026-12-10). The first handoff is
@@ -226,18 +255,25 @@ def sync(
     the member already has, so recovering is re-sending the request with
     that value rather than parsing English out of `detail`.
 
-    **The organization's OWNER is outside the rule, because handoff has
-    never been able to set an owner's role.** The owner is made an
-    employee of their own organization at the moment the organization is
-    created, so no handoff is ever the one that provisions them -- and a
-    role can only be granted by the handoff that does. Their role is
-    therefore read and reported, not decided: an owner's handoff always
-    succeeds and answers with whatever they hold (`MEMBER` for an
-    organization we just created, whatever Jaxl's own tooling granted for
-    one that already existed). Refusing them instead would charge the
-    caller for a value they cannot know in advance -- the owner's address
-    is how an integrator names its own tenant, so it must be sent, and
-    nothing they could put in `org_member_role` is reliably right.
+    **The organization's OWNER is inside the rule, like every other
+    member** (founder-decided, 2026-12-14). The point of settling a role
+    is that Jaxl's view of a member and the integrator's view agree, and
+    an exemption for the member with the widest permissions is the one
+    exemption that undoes it. Send the role the owner holds and the
+    handoff succeeds; send a different one and it is a 400, exactly as
+    for anybody else.
+
+    Handoff still cannot *set* an owner's role -- the owner is made an
+    employee of their own organization at the moment it is created, so no
+    handoff is ever the one that provisions them, and only that handoff
+    can grant. So their role is always the derived one: the ordinary
+    no-extra-permissions role for an organization this endpoint just
+    created (`MEMBER`, or whichever of the integrator's own words maps
+    onto it), whatever Jaxl's own tooling granted for one that already
+    existed. The second shape is the only
+    one an integrator cannot predict, and the 400 names the value in its
+    `org_member_role` field -- one informed retry, against organizations
+    Jaxl created rather than any this endpoint provisions.
 
     **A new organization may only be created by handing over its own
     owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
@@ -306,12 +342,23 @@ async def asyncio_detailed(
 
     Everything missing is created on the way: the `User`, the `AppUser`,
     the `Organization` for the owner, and the member's accepted
-    employment. `org_member_role` is **required** and drawn from Jaxl's
-    own fixed role set -- an integrator picks from it rather than
-    defining roles of its own. (It was optional once; the serializer's
-    `required` list is the contract, and drf-spectacular publishes it, so
-    this sentence saying otherwise contradicted the same schema document
-    it appears in.)
+    employment. `org_member_role` is **required**. (It was optional once;
+    the serializer's `required` list is the contract, and drf-spectacular
+    publishes it, so this sentence saying otherwise contradicted the same
+    schema document it appears in.)
+
+    **An integrator may name roles in its own words**
+    (founder-decided, 2026-12-14). By default the field takes Jaxl's own
+    role names. An application can instead be configured with its OWN
+    role vocabulary, and then those words are the only ones it accepts --
+    Jaxl's names stop being accepted for it, so one member can never be
+    settled under two spellings of the same role. The translation is
+    ours, both ways: the role in the 200, and the role named in a 400,
+    come back in the SAME vocabulary the request used. That is why this
+    field is a string and not an enum in the schema -- the legal set is a
+    property of the application, which one schema document generated for
+    every caller cannot express. A 400 on an unrecognised word lists the
+    words that application accepts.
 
     **The role is settled on a member's first handoff and never changed
     by a later one** (founder-decided, 2026-12-10). The first handoff is
@@ -329,18 +376,25 @@ async def asyncio_detailed(
     the member already has, so recovering is re-sending the request with
     that value rather than parsing English out of `detail`.
 
-    **The organization's OWNER is outside the rule, because handoff has
-    never been able to set an owner's role.** The owner is made an
-    employee of their own organization at the moment the organization is
-    created, so no handoff is ever the one that provisions them -- and a
-    role can only be granted by the handoff that does. Their role is
-    therefore read and reported, not decided: an owner's handoff always
-    succeeds and answers with whatever they hold (`MEMBER` for an
-    organization we just created, whatever Jaxl's own tooling granted for
-    one that already existed). Refusing them instead would charge the
-    caller for a value they cannot know in advance -- the owner's address
-    is how an integrator names its own tenant, so it must be sent, and
-    nothing they could put in `org_member_role` is reliably right.
+    **The organization's OWNER is inside the rule, like every other
+    member** (founder-decided, 2026-12-14). The point of settling a role
+    is that Jaxl's view of a member and the integrator's view agree, and
+    an exemption for the member with the widest permissions is the one
+    exemption that undoes it. Send the role the owner holds and the
+    handoff succeeds; send a different one and it is a 400, exactly as
+    for anybody else.
+
+    Handoff still cannot *set* an owner's role -- the owner is made an
+    employee of their own organization at the moment it is created, so no
+    handoff is ever the one that provisions them, and only that handoff
+    can grant. So their role is always the derived one: the ordinary
+    no-extra-permissions role for an organization this endpoint just
+    created (`MEMBER`, or whichever of the integrator's own words maps
+    onto it), whatever Jaxl's own tooling granted for one that already
+    existed. The second shape is the only
+    one an integrator cannot predict, and the 400 names the value in its
+    `org_member_role` field -- one informed retry, against organizations
+    Jaxl created rather than any this endpoint provisions.
 
     **A new organization may only be created by handing over its own
     owner** (founder-decided, 2026-12-11). If `org_owner_email` has no
@@ -414,12 +468,23 @@ async def asyncio(
 
     Everything missing is created on the way: the `User`, the `AppUser`,
     the `Organization` for the owner, and the member's accepted
-    employment. `org_member_role` is **required** and drawn from Jaxl's
-    own fixed role set -- an integrator picks from it rather than
-    defining roles of its own. (It was optional once; the serializer's
-    `required` list is the contract, and drf-spectacular publishes it, so
-    this sentence saying otherwise contradicted the same schema document
-    it appears in.)
+    employment. `org_member_role` is **required**. (It was optional once;
+    the serializer's `required` list is the contract, and drf-spectacular
+    publishes it, so this sentence saying otherwise contradicted the same
+    schema document it appears in.)
+
+    **An integrator may name roles in its own words**
+    (founder-decided, 2026-12-14). By default the field takes Jaxl's own
+    role names. An application can instead be configured with its OWN
+    role vocabulary, and then those words are the only ones it accepts --
+    Jaxl's names stop being accepted for it, so one member can never be
+    settled under two spellings of the same role. The translation is
+    ours, both ways: the role in the 200, and the role named in a 400,
+    come back in the SAME vocabulary the request used. That is why this
+    field is a string and not an enum in the schema -- the legal set is a
+    property of the application, which one schema document generated for
+    every caller cannot express. A 400 on an unrecognised word lists the
+    words that application accepts.
 
     **The role is settled on a member's first handoff and never changed
     by a later one** (founder-decided, 2026-12-10). The first handoff is
@@ -437,18 +502,25 @@ async def asyncio(
     the member already has, so recovering is re-sending the request with
     that value rather than parsing English out of `detail`.
 
-    **The organization's OWNER is outside the rule, because handoff has
-    never been able to set an owner's role.** The owner is made an
-    employee of their own organization at the moment the organization is
-    created, so no handoff is ever the one that provisions them -- and a
-    role can only be granted by the handoff that does. Their role is
-    therefore read and reported, not decided: an owner's handoff always
-    succeeds and answers with whatever they hold (`MEMBER` for an
-    organization we just created, whatever Jaxl's own tooling granted for
-    one that already existed). Refusing them instead would charge the
-    caller for a value they cannot know in advance -- the owner's address
-    is how an integrator names its own tenant, so it must be sent, and
-    nothing they could put in `org_member_role` is reliably right.
+    **The organization's OWNER is inside the rule, like every other
+    member** (founder-decided, 2026-12-14). The point of settling a role
+    is that Jaxl's view of a member and the integrator's view agree, and
+    an exemption for the member with the widest permissions is the one
+    exemption that undoes it. Send the role the owner holds and the
+    handoff succeeds; send a different one and it is a 400, exactly as
+    for anybody else.
+
+    Handoff still cannot *set* an owner's role -- the owner is made an
+    employee of their own organization at the moment it is created, so no
+    handoff is ever the one that provisions them, and only that handoff
+    can grant. So their role is always the derived one: the ordinary
+    no-extra-permissions role for an organization this endpoint just
+    created (`MEMBER`, or whichever of the integrator's own words maps
+    onto it), whatever Jaxl's own tooling granted for one that already
+    existed. The second shape is the only
+    one an integrator cannot predict, and the 400 names the value in its
+    `org_member_role` field -- one informed retry, against organizations
+    Jaxl created rather than any this endpoint provisions.
 
     **A new organization may only be created by handing over its own
     owner** (founder-decided, 2026-12-11). If `org_owner_email` has no

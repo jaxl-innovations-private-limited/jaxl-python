@@ -7,11 +7,9 @@ Redistribution and use in source and binary forms,
 with or without modification, is strictly prohibited.
 """
 
-from typing import Any, Dict, List, Type, TypeVar, Union, cast
+from typing import Any, Dict, List, Optional, Type, TypeVar
 
 import attr
-
-from ..models.org_member_role_enum import OrgMemberRoleEnum
 
 T = TypeVar("T", bound="AppHandoffError")
 
@@ -41,27 +39,19 @@ class AppHandoffError:
         Attributes:
             detail (str): Why the request was refused, in English, for a human reading a log. <br/>Do not parse this -- the
                 wording is not a contract.
-            org_member_role (Union[None, OrgMemberRoleEnum]): The role this member already holds, when that is what the
-                request got wrong; null on every other refusal. <br/>A handoff cannot change a settled role, so this is also the
-                answer: re-send the same request with THIS value to succeed. <br/>Worth storing on your side -- a member whose
-                role you have to be told is a member whose role your UI is showing wrongly.
+            org_member_role (Optional[str]): The role this member already holds, when that is what the request got wrong;
+                null on every other refusal. <br/>A handoff cannot change a settled role, so this is also the answer: re-send
+                the same request with THIS value to succeed. <br/>Worth storing on your side -- a member whose role you have to
+                be told is a member whose role your UI is showing wrongly.
     """
 
     detail: str
-    org_member_role: Union[None, OrgMemberRoleEnum]
+    org_member_role: Optional[str]
     additional_properties: Dict[str, Any] = attr.ib(init=False, factory=dict)
 
     def to_dict(self) -> Dict[str, Any]:
         detail = self.detail
-        org_member_role: Union[None, str]
-        if self.org_member_role is None:
-            org_member_role = None
-
-        elif isinstance(self.org_member_role, OrgMemberRoleEnum):
-            org_member_role = self.org_member_role.value
-
-        else:
-            org_member_role = self.org_member_role
+        org_member_role = self.org_member_role
 
         field_dict: Dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -79,20 +69,7 @@ class AppHandoffError:
         d = src_dict.copy()
         detail = d.pop("detail")
 
-        def _parse_org_member_role(data: object) -> Union[None, OrgMemberRoleEnum]:
-            if data is None:
-                return data
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                org_member_role_type_0 = OrgMemberRoleEnum(data)
-
-                return org_member_role_type_0
-            except:  # noqa: E722
-                pass
-            return cast(Union[None, OrgMemberRoleEnum], data)
-
-        org_member_role = _parse_org_member_role(d.pop("org_member_role"))
+        org_member_role = d.pop("org_member_role")
 
         app_handoff_error = cls(
             detail=detail,

@@ -10,15 +10,30 @@ with or without modification, is strictly prohibited.
 import argparse
 from typing import Any, Dict, Union
 
-from jaxl.api._client import JaxlApiModule, jaxl_api_client
+from jaxl.api._client import (
+    ApiCredentials,
+    JaxlApiModule,
+    generate_api_token,
+    jaxl_api_client,
+)
 from jaxl.api.client.api.v1 import v1_apps_handoff_create
 from jaxl.api.client.models.app_handoff_error import AppHandoffError
 from jaxl.api.client.models.app_handoff_request_request import (
     AppHandoffRequestRequest,
 )
 from jaxl.api.client.models.app_handoff_response import AppHandoffResponse
-from jaxl.api.client.models.org_member_role_enum import OrgMemberRoleEnum
 from jaxl.api.client.types import Response
+
+# Re-exported, not merely imported: signing the browser's `api_token` is the
+# other half of a handoff, so every integrator needs `generate_api_token`,
+# and `ApiCredentials` to type what it is handed. `jaxl.api._client` is
+# private, so neither should be reached for there.
+__all__ = [
+    "ApiCredentials",
+    "JaxlHandoffsSDK",
+    "generate_api_token",
+    "handoffs_create",
+]
 
 
 def _require_email(email: str) -> str:
@@ -43,7 +58,7 @@ def handoffs_create(
     """Mint a one-shot handoff ticket for one (organization, member).
     """
 
-    role = OrgMemberRoleEnum(args["role"])
+    role = args["role"]
     owner_email = _require_email(args["owner_email"])
     member_email = _require_email(args["member_email"])
     return v1_apps_handoff_create.sync_detailed(
@@ -89,10 +104,13 @@ def _subparser(parser: argparse.ArgumentParser) -> None:
     create_parser.add_argument(
         "--role",
         required=True,
-        choices=[role.value for role in OrgMemberRoleEnum],
-        help="MEMBER is the ordinary agent. PAYMENT is the org manager, "
-        + "refused 400 where the payments app is not installed. "
-        + "For the owner, send MEMBER and repeat the owner's address above.",
+        help="The member's role, in your application's own vocabulary. "
+        + "Which words are legal belongs to the application, so nothing is "
+        + "checked here: an unrecognised word is a 400 that lists the words "
+        + "your application accepts. An application without its own words "
+        + "takes Jaxl's, where MEMBER is the ordinary agent and PAYMENT is "
+        + "the org manager. For the owner, send the role they already hold "
+        + "and repeat the owner's address above.",
     )
     create_parser.set_defaults(
         func=handoffs_create,

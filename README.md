@@ -696,28 +696,20 @@ the ticket crosses that hop, and it is worth nothing seconds later.
 - Needs only `JAXL_API_CREDENTIALS`, and it must be a server-side credential.
 - The user, the organization and the membership are created if missing. A member you
   removed earlier is refused, not re-added.
-- `--owner-email` names the organization; one owner is one organization. **A new
-  organization is only created by handing over its own owner** — if that owner has none
-  yet, `--member-email` must be the same address, else a `400` and nothing is written.
-  Hand the owner over first with `--role MEMBER` — owner is not a role — then any
-  member.
-- Both addresses must be lowercase. Roles: `MEMBER` is the ordinary agent, `PAYMENT` is
-  the org manager — the widest of them, billing and orders plus everything `TEAM` and
-  `IVR` grant; see `jaxl handoffs create -h`. On a deployment without the payments app
-  installed, `PAYMENT` is refused with a `400` carrying no role, so it is distinct from
-  the role-mismatch `400` below, which names one.
-- The role is settled on a member's **first** handoff; later ones are logins and change
-  nothing. A different role for an existing member is a `400` — this call cannot promote
-  or demote anybody. That `400` is typed: `parsed` is an `AppHandoffError` whose
-  `org_member_role` is the role they already hold, so re-sending with that value
-  succeeds. Read that field, not `detail` — its wording is not a contract. Refusals with
-  no role to report, a removed member say, use the same body with the field `null`.
-- **The owner is the exception: always a `200`.** A handoff cannot set an owner's role —
-  they became an employee when their organization was created, and only the handoff that
-  provisions somebody grants a role. So the answer reports whatever role they already
-  hold, which may not be the one you sent, and `--role TEAM` for an owner grants nothing.
-- Display `org_member_role` from the response, never your own form value — for an owner
-  it is not an echo.
+- Both addresses must be lowercase, and `--owner-email` names the organization: one owner
+  is one organization. **A new organization is only created by handing over its own
+  owner** — until then, `--member-email` must be the same address, else a `400`.
+- `--role` is a word in **your application's own vocabulary** and nothing is checked here.
+  An unknown word is a `400` whose `detail` lists the words yours accepts. An application
+  with no words of its own takes Jaxl's: `MEMBER` the ordinary agent, `PAYMENT` the org
+  manager and the widest of them; see `jaxl handoffs create -h`.
+- **A role is settled on the first handoff and never changes.** Later handoffs are logins;
+  a different role is a `400` naming the role they already hold, so re-send that one.
+  Read `org_member_role`, never `detail` — its wording is not a contract.
+- **An owner can answer `200` with a role you did not send**, reporting the role they
+  really hold. So render `org_member_role` from the answer, never your own form value.
+- Not every refusal names a role. An unknown word, a removed member, and `PAYMENT` where
+  the payments app is not installed all carry `null`.
 - `org_employee_id` is the employment row's `id` — join on it directly in the
   organization's employee list. It is not the AppUser id; that one reaches you anyway,
   as `app.user.app_user_id` in the context the ticket buys.
