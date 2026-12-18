@@ -134,9 +134,8 @@ Pick exactly one target:
 | Flag | Sends the call to | Takes | Look the IDs up with |
 |---|---|---|---|
 | `--phone` | an external phone number | a number, `+` and country code | -- |
-| `--teams` | teams | one or more team IDs | `jaxl teams list` |
-| `--appusers` | app users (org employees) | one or more app user IDs | `jaxl members list` |
-| `--devices` | devices | one or more device IDs | `jaxl devices list` |
+| `--teams` | teams | one or more team IDs | [`jaxl teams list`](#transfer-an-active-call) |
+| `--appusers` | app users (org employees) | one or more app user IDs | [`jaxl members list`](#list-organization-members) |
 | `--webhook` | a webhook URL | an `http(s)` URL | -- |
 
 **Phone** -- transfer to an external number:
@@ -168,16 +167,6 @@ jaxl ivrs create \
   --appusers 7 9
 ```
 
-**Devices** -- ring specific registered devices:
-
-```bash
-jaxl devices list
-
-jaxl ivrs create \
-  --message "Welcome to Jaxl" \
-  --devices 11 22
-```
-
 **Webhook** -- hand the call to a URL of yours:
 
 ```bash
@@ -186,7 +175,7 @@ jaxl ivrs create \
   --webhook "https://<your-public-host>/cta/"
 ```
 
-`--teams`, `--appusers` and `--devices` each take several IDs, separated by
+`--teams` and `--appusers`  each take several IDs, separated by
 spaces.  They want **IDs, not names** -- `--teams Sales` is rejected.  Only the
 ID's type is checked locally; whether it exists and belongs to your
 organization is decided by the server.
