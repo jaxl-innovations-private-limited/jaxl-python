@@ -126,6 +126,140 @@ jaxl ivrs create \
   --hangup
 ```
 
+### Immediate CTA
+
+An IVR can act the moment the caller enters it, without waiting for a keypress.
+Pick exactly one target:
+
+| Flag | Sends the call to | Takes | Look the IDs up with |
+|---|---|---|---|
+| `--phone` | an external phone number | a number, `+` and country code | -- |
+| `--teams` | teams | one or more team IDs | `jaxl teams list` |
+| `--appusers` | app users (org employees) | one or more app user IDs | `jaxl members list` |
+| `--devices` | devices | one or more device IDs | `jaxl devices list` |
+| `--webhook` | a webhook URL | an `http(s)` URL | -- |
+
+**Phone** -- transfer to an external number:
+
+```bash
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --phone "+919000000000"
+```
+
+**Teams** -- ring a team.  Find the ID first:
+
+```bash
+jaxl teams list                       # add --empty to include teams with no members
+
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --teams 3
+```
+
+**App users** -- ring named employees.  `jaxl members list` accepts `--email`
+and `--status` if the list is long:
+
+```bash
+jaxl members list --email "someone@example.com"
+
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --appusers 7 9
+```
+
+**Devices** -- ring specific registered devices:
+
+```bash
+jaxl devices list
+
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --devices 11 22
+```
+
+**Webhook** -- hand the call to a URL of yours:
+
+```bash
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --webhook "https://<your-public-host>/cta/"
+```
+
+`--teams`, `--appusers` and `--devices` each take several IDs, separated by
+spaces.  They want **IDs, not names** -- `--teams Sales` is rejected.  Only the
+ID's type is checked locally; whether it exists and belongs to your
+organization is decided by the server.
+
+The greeting is spoken first, then the CTA runs.  Pass `--no-speak-greeting` to
+execute the CTA straight away.
+
+> `--next` is **not** available here.  Sending the caller on to another IVR is
+> an option level CTA; see *Configure IVR Options* below.
+
+### Pre-CTA and post-CTA webhooks
+
+An IVR can call a URL of yours at two points in the call:
+
+- **Pre-CTA** (`--pre-cta-url`) is invoked *before* the immediate CTA runs.  The
+  CTA proceeds only when your URL answers `200`; anything else hangs up the
+  call.  A `200` carrying a JSON body can also override where the call is sent.
+- **Post-CTA** (`--post-cta-url`) is invoked *once* after the call has ended,
+  with that call's metadata.
+
+```bash
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --phone "+919000000000" \
+  --pre-cta-url "https://<your-public-host>/pre-cta/" --pre-cta-method GET \
+  --post-cta-url "https://<your-public-host>/post-cta/" --post-cta-method POST
+```
+
+Both methods accept `GET` or `POST`, independently of each other.  Omit the flag
+and Jaxl uses `POST`.  A method flag without its URL is rejected.
+
+**Pre-CTA guards a CTA, so it needs one.**  `--pre-cta-url` without one of the
+CTA flags above is rejected: with no CTA to guard, the URL is never called
+during the call.
+
+### Asking the caller for input first
+
+Before the CTA runs, the IVR can collect digits from the caller:
+
+```bash
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --phone "+919000000000" \
+  --ask-for-input "Please enter your customer ID" \
+  --confirm-input \
+  --pre-cta-url "https://<your-public-host>/pre-cta/"
+```
+
+- `--ask-for-input` is the prompt spoken to the caller.  Jaxl appends
+  *", followed by star sign"* on its own, and collects digits until the caller
+  presses `*` -- so write the prompt without that instruction.
+- `--confirm-input` repeats the digits back and asks the caller to confirm.  It
+  needs `--ask-for-input`; on its own it is rejected, as the server also rejects
+  it.
+- Whatever the caller typed is sent to `--pre-cta-url` as `data`, which lets
+  your endpoint validate it and allow or refuse the CTA.
+
+Like `--pre-cta-url`, `--ask-for-input` needs a CTA -- without one the call ends
+in an error *after* the caller has finished typing.
+
+**Post-CTA stands alone.**  It fires when the call ends, whatever the IVR did,
+so it needs no CTA:
+
+```bash
+jaxl ivrs create \
+  --message "Welcome to Jaxl" \
+  --post-cta-url "https://<your-public-host>/post-cta/"
+```
+
+> These settings can only be applied **while creating** an IVR.  `jaxl ivrs` has
+> no update command yet, so an IVR that already exists cannot be changed from
+> here.  The option level guard below is the exception.
+
 ### Configure IVR Options
 
 This IVR option uses `--next` to send user to another IVR or to the same IVR for a "repeat this menu" experience.
@@ -147,6 +281,23 @@ One of the CTA key flag must be provided. Allowed CTA keys are:
 - `--devices`: Send to devices by ID
 - `--appusers`: Send to app users (org employees) by ID
 - `--teams`: Send to teams by ID
+
+An option can additionally carry a pre-CTA guard of its own:
+
+```bash
+jaxl ivrs options configure \
+  --ivr "<IVR ID TO CONFIGURE>" \
+  --input 1 \
+  --message "Press 1 to talk to sales" \
+  --phone "+919000000000" \
+  --pre-cta-url "https://<your-public-host>/option-guard/"
+```
+
+Here `--pre-cta-url` is invoked before *this option's* CTA: `200` proceeds,
+anything else hangs up.  Unlike the IVR level flag it cannot redirect the call
+-- but it **does** reach an IVR that already exists, because `options configure`
+patches an option it finds.  Omit the flag to leave an already configured URL
+untouched.
 
 ### List IVRs
 
