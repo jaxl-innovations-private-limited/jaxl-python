@@ -7,18 +7,33 @@ Redistribution and use in source and binary forms,
 with or without modification, is strictly prohibited.
 """
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import unittest
 from unittest import mock
 
-from jaxl.api.client.types import Unset
+from jaxl.api.client.types import UNSET, Unset
 from jaxl.api.resources.ivrs import (
     _menu_cta,
     _menu_settings,
     ivrs_create,
     ivrs_options_create,
+    ivrs_update,
 )
+
+
+def merged_settings(
+    args: Dict[str, Any],
+    current: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """The settings built for a request, with the UNSET case failing the test.
+
+    `_menu_settings` answers UNSET when nothing was asked for, which only one
+    test wants; the rest are about what the mapping holds.
+    """
+    settings = _menu_settings(args, current)
+    assert isinstance(settings, dict)
+    return settings
 
 
 class TestMenuSettings(unittest.TestCase):
@@ -32,14 +47,14 @@ class TestMenuSettings(unittest.TestCase):
         self.assertIsInstance(_menu_settings({"message": "Hello"}), Unset)
 
     def test_pre_cta_url_maps_to_callback_url(self) -> None:
-        settings = _menu_settings(
+        settings = merged_settings(
             {
                 "pre_cta_url": "https://example.com/guard",
                 "phone": "+919000000000",
             }
         )
         self.assertEqual(
-            settings.to_dict(),
+            settings,
             {
                 "callback_url": "https://example.com/guard",
                 "cta": {"phone_number": "+919000000000"},
@@ -47,14 +62,14 @@ class TestMenuSettings(unittest.TestCase):
         )
 
     def test_post_cta_url_maps_to_status_callback_url(self) -> None:
-        settings = _menu_settings({"post_cta_url": "https://example.com/ended"})
+        settings = merged_settings({"post_cta_url": "https://example.com/ended"})
         self.assertEqual(
-            settings.to_dict(),
+            settings,
             {"status_callback_url": "https://example.com/ended"},
         )
 
     def test_both_hooks_with_methods(self) -> None:
-        settings = _menu_settings(
+        settings = merged_settings(
             {
                 "phone": "+919000000000",
                 "pre_cta_url": "https://example.com/guard",
@@ -64,7 +79,7 @@ class TestMenuSettings(unittest.TestCase):
             }
         )
         self.assertEqual(
-            settings.to_dict(),
+            settings,
             {
                 "callback_url": "https://example.com/guard",
                 "callback_url_method": "GET",
@@ -146,21 +161,21 @@ class TestPreCtaNeedsACta(unittest.TestCase):
             {"webhook": "https://example.com/cta"},
         ]
         for cta in ctas:
-            settings = _menu_settings(
+            settings = merged_settings(
                 {"pre_cta_url": "https://example.com/guard", **cta}
             )
-            self.assertIn("cta", settings.to_dict())
+            self.assertIn("cta", settings)
 
     def test_post_cta_needs_no_cta(self) -> None:
         """Status callback is its own section, independent of any CTA."""
-        settings = _menu_settings(
+        settings = merged_settings(
             {
                 "post_cta_url": "https://example.com/ended",
                 "post_cta_method": "GET",
             }
         )
         self.assertEqual(
-            settings.to_dict(),
+            settings,
             {
                 "status_callback_url": "https://example.com/ended",
                 "status_callback_url_method": "GET",
@@ -173,12 +188,14 @@ class TestSpeakGreeting(unittest.TestCase):
 
     def test_default_sends_nothing(self) -> None:
         """Omitting the key leaves the server on its own `True` default."""
-        settings = _menu_settings({"phone": "+919000000000"})
-        self.assertNotIn("speak_greeting", settings.to_dict())
+        settings = merged_settings({"phone": "+919000000000"})
+        self.assertNotIn("speak_greeting", settings)
 
     def test_flag_turns_it_off(self) -> None:
-        settings = _menu_settings({"phone": "+919000000000", "no_speak_greeting": True})
-        self.assertIs(settings.to_dict()["speak_greeting"], False)
+        settings = merged_settings(
+            {"phone": "+919000000000", "no_speak_greeting": True}
+        )
+        self.assertIs(settings["speak_greeting"], False)
 
     def test_without_a_cta_it_is_refused(self) -> None:
         """Ordering the greeting around a CTA needs a CTA to order it around."""
@@ -193,21 +210,21 @@ class TestCallerInput(unittest.TestCase):
 
     def test_prompt_is_sent_verbatim(self) -> None:
         """The ", followed by star sign" suffix is the server's to add."""
-        settings = _menu_settings(
+        settings = merged_settings(
             {**self.PHONE, "ask_for_input": "Please enter your input"}
         )
-        self.assertEqual(settings.to_dict()["ask_for_input"], "Please enter your input")
+        self.assertEqual(settings["ask_for_input"], "Please enter your input")
 
     def test_confirm_input(self) -> None:
-        settings = _menu_settings(
+        settings = merged_settings(
             {**self.PHONE, "ask_for_input": "Enter PIN", "confirm_input": True}
         )
-        self.assertIs(settings.to_dict()["confirm_input"], True)
+        self.assertIs(settings["confirm_input"], True)
 
     def test_default_sends_no_confirm_key(self) -> None:
         """False is the server's default, so the key stays off the wire."""
-        settings = _menu_settings({**self.PHONE, "ask_for_input": "Enter PIN"})
-        self.assertNotIn("confirm_input", settings.to_dict())
+        settings = merged_settings({**self.PHONE, "ask_for_input": "Enter PIN"})
+        self.assertNotIn("confirm_input", settings)
 
     def test_confirm_without_a_prompt_is_refused(self) -> None:
         """Refused by the API too; caught here for a clearer message."""
@@ -332,3 +349,122 @@ class TestIvrsOptionsForwardsWebhookUrl(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestIvrsUpdateMerges(unittest.TestCase):
+    """A request carries every setting, so `ivrs_update` reads them back first.
+
+    Sending only the flags given would reset the rest to their defaults.
+    """
+
+    # pylint: disable=no-self-use
+    def _existing(self, name: str, settings: Optional[Dict[str, Any]]) -> mock.Mock:
+        """An IVR as the API hands it back; None for one with no settings."""
+        menu = mock.Mock()
+        # `name` is a keyword of Mock itself, so it is assigned afterwards.
+        menu.name = name
+        menu.hangup = False
+        menu.settings = (
+            UNSET if settings is None else mock.Mock(additional_properties=settings)
+        )
+        return menu
+
+    def _captured_body(
+        self, args: Dict[str, Any], existing: mock.Mock
+    ) -> Dict[str, Any]:
+        with mock.patch(
+            "jaxl.api.resources.ivrs.jaxl_api_client", return_value=mock.Mock()
+        ), mock.patch(
+            "jaxl.api.resources.ivrs.v1_ivr_retrieve"
+        ) as retrieve, mock.patch(
+            "jaxl.api.resources.ivrs.v1_ivr_partial_update"
+        ) as endpoint:
+            retrieve.sync_detailed.return_value = mock.Mock(parsed=existing)
+            ivrs_update(args)
+        json_body = endpoint.sync_detailed.call_args.kwargs["json_body"]
+        return dict(json_body.to_dict())
+
+    def test_settings_left_out_are_kept(self) -> None:
+        body = self._captured_body(
+            {"ivr": 7, "post_cta_url": "https://example.com/ended"},
+            self._existing(
+                "Support",
+                {
+                    "callback_url": "https://example.com/guard",
+                    "cta": {"phone_number": "+919000000000"},
+                },
+            ),
+        )
+        self.assertEqual(
+            body["settings"],
+            {
+                "callback_url": "https://example.com/guard",
+                "cta": {"phone_number": "+919000000000"},
+                "status_callback_url": "https://example.com/ended",
+            },
+        )
+
+    def test_a_named_setting_is_replaced(self) -> None:
+        body = self._captured_body(
+            {"ivr": 7, "pre_cta_url": "https://example.com/new"},
+            self._existing(
+                "Support",
+                {
+                    "callback_url": "https://example.com/old",
+                    "cta": {"phone_number": "+919000000000"},
+                },
+            ),
+        )
+        self.assertEqual(body["settings"]["callback_url"], "https://example.com/new")
+
+    def test_the_name_is_read_back_when_not_renamed(self) -> None:
+        """The API wants a name on every update, so the current one is sent."""
+        body = self._captured_body(
+            {"ivr": 7, "post_cta_url": "https://example.com/ended"},
+            self._existing("Support", None),
+        )
+        self.assertEqual(body["name"], "Support")
+
+    def test_message_renames(self) -> None:
+        body = self._captured_body(
+            {"ivr": 7, "message": "Sales"},
+            self._existing("Support", None),
+        )
+        self.assertEqual(body["name"], "Sales")
+
+    def test_no_flags_leaves_the_settings_alone(self) -> None:
+        """UNSET keeps `settings` out, so the IVR keeps what it has."""
+        body = self._captured_body({"ivr": 7}, self._existing("Support", None))
+        self.assertNotIn("settings", body)
+
+    def test_pre_cta_is_allowed_when_the_ivr_already_has_a_cta(self) -> None:
+        """The CTA it guards is already there, so no CTA flag is needed."""
+        body = self._captured_body(
+            {"ivr": 7, "pre_cta_url": "https://example.com/guard"},
+            self._existing("Support", {"cta": {"phone_number": "+919000000000"}}),
+        )
+        self.assertEqual(body["settings"]["callback_url"], "https://example.com/guard")
+
+    def test_pre_cta_is_refused_when_the_ivr_has_no_cta(self) -> None:
+        with mock.patch(
+            "jaxl.api.resources.ivrs.jaxl_api_client", return_value=mock.Mock()
+        ), mock.patch("jaxl.api.resources.ivrs.v1_ivr_retrieve") as retrieve:
+            retrieve.sync_detailed.return_value = mock.Mock(
+                parsed=self._existing("Support", None)
+            )
+            with self.assertRaises(ValueError):
+                ivrs_update({"ivr": 7, "pre_cta_url": "https://example.com/guard"})
+
+    def test_a_failed_read_is_returned_without_updating(self) -> None:
+        """Nothing is known to merge onto, so no update is attempted."""
+        with mock.patch(
+            "jaxl.api.resources.ivrs.jaxl_api_client", return_value=mock.Mock()
+        ), mock.patch(
+            "jaxl.api.resources.ivrs.v1_ivr_retrieve"
+        ) as retrieve, mock.patch(
+            "jaxl.api.resources.ivrs.v1_ivr_partial_update"
+        ) as endpoint:
+            failed = mock.Mock(parsed=None)
+            retrieve.sync_detailed.return_value = failed
+            self.assertIs(ivrs_update({"ivr": 7}), failed)
+        endpoint.sync_detailed.assert_not_called()

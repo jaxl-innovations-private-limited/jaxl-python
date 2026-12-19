@@ -245,9 +245,91 @@ jaxl ivrs create \
   --post-cta-url "https://<your-public-host>/post-cta/"
 ```
 
-> These settings can only be applied **while creating** an IVR.  `jaxl ivrs` has
-> no update command yet, so an IVR that already exists cannot be changed from
-> here.  The option level guard below is the exception.
+> An IVR that already exists takes these same flags through
+> [`jaxl ivrs update`](#update-an-ivr).
+
+### Update an IVR
+
+`jaxl ivrs update` changes an IVR that already exists.  It takes the same flags
+as `create`, plus `--ivr`, the ID to change -- IVR IDs come from
+[`jaxl ivrs list`](#list-ivrs).
+
+**A flag left out keeps the value the IVR already has**, so each command below
+changes only what it names.
+
+**Rename** -- the settings are left alone:
+
+```bash
+jaxl ivrs update --ivr <ivr_id> --message "Support line"
+```
+
+**Change where the call goes** -- at most one, as on `create`:
+
+```bash
+jaxl ivrs update --ivr <ivr_id> --phone "<+919000000000>"
+
+jaxl ivrs update --ivr <ivr_id> --teams <team_id>
+
+jaxl ivrs update --ivr <ivr_id> --appusers <appuser_id> <appuser_id>
+
+jaxl ivrs update --ivr <ivr_id> --webhook "https://<your-public-host>/cta/"
+```
+
+**Add or move the pre-CTA webhook**, leaving the CTA as it is:
+
+```bash
+jaxl ivrs update \
+  --ivr <ivr_id>  \
+  --pre-cta-url "https://<your-public-host>/pre-cta/" \
+  --pre-cta-method GET
+```
+
+**Add or move the post-CTA webhook:**
+
+```bash
+jaxl ivrs update \
+  --ivr <ivr_id>  \
+  --post-cta-url "https://<your-public-host>/post-cta/" \
+  --post-cta-method POST
+```
+
+**Start collecting caller input:**
+
+```bash
+jaxl ivrs update \
+  --ivr <ivr_id>  \
+  --ask-for-input "Please enter your customer ID" \
+  --confirm-input
+```
+
+**Run the CTA ahead of the greeting:**
+
+```bash
+jaxl ivrs update --ivr <ivr_id>  --no-speak-greeting
+```
+
+**Several at once** -- a rename, a new target and both webhooks:
+
+```bash
+jaxl ivrs update \
+  --ivr <ivr_id>  \
+  --message "Support line" \
+  --teams <team_id> \
+  --pre-cta-url "https://<your-public-host>/pre-cta/" --pre-cta-method POST \
+  --post-cta-url "https://<your-public-host>/post-cta/" --post-cta-method POST
+```
+
+Three things to know:
+
+- **The CTA already on the IVR counts.**  `--pre-cta-url` and `--ask-for-input`
+  each need a CTA, but one that is already set satisfies them -- so on an IVR
+  that has a CTA they are accepted on their own, where `create` would refuse
+  them.
+- **These flags set values; they do not clear them.**  There is no flag that
+  removes a webhook or puts a greeting back in front of a CTA.  To undo those,
+  create the IVR again.
+- **Only the member who created an IVR can update it**, even inside the same
+  organization; the API refuses anyone else.
 
 ### Configure IVR Options
 
