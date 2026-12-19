@@ -12,6 +12,7 @@ import importlib
 import inspect
 import logging
 import pkgutil
+import sys
 
 from jaxl.api import resources
 from jaxl.api._client import attest
@@ -51,8 +52,11 @@ def main() -> None:
     response = args.func(arguments)
     if not isinstance(response, Response):
         print(response)
-    else:
-        print(response.parsed or response.content)
+        return
+    if getattr(args, "_report_failure", False) and response.status_code >= 400:
+        # sys.exit(str) writes to stderr and exits 1, so stdout stays clean
+        sys.exit(f"HTTP {int(response.status_code)}: {response.content.decode()}")
+    print(response.parsed or response.content)
 
 
 def entry_point() -> None:
