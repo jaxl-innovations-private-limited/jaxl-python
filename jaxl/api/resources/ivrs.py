@@ -8,7 +8,7 @@ with or without modification, is strictly prohibited.
 """
 
 import argparse
-from typing import Any, Dict, Optional, Union
+from typing import Any, Dict, Optional, Union, cast
 
 from jaxl.api._client import JaxlApiModule, jaxl_api_client
 from jaxl.api.client.api.v1 import (
@@ -17,6 +17,8 @@ from jaxl.api.client.api.v1 import (
     v1_ivr_options_create,
     v1_ivr_options_list,
     v1_ivr_options_partial_update,
+    v1_ivr_partial_update,
+    v1_ivr_retrieve,
 )
 from jaxl.api.client.models.cta_request import CTARequest
 from jaxl.api.client.models.id_enum import IdEnum
@@ -34,6 +36,12 @@ from jaxl.api.client.models.ivr_options_response import IVROptionsResponse
 from jaxl.api.client.models.next_or_cta_request import NextOrCTARequest
 from jaxl.api.client.models.paginated_ivr_menu_response_list import (
     PaginatedIVRMenuResponseList,
+)
+from jaxl.api.client.models.patched_ivr_menu_request import (
+    PatchedIVRMenuRequest,
+)
+from jaxl.api.client.models.patched_ivr_menu_request_settings import (
+    PatchedIVRMenuRequestSettings,
 )
 from jaxl.api.client.models.patched_ivr_options_update_request import (
     PatchedIVROptionsUpdateRequest,
@@ -85,53 +93,69 @@ def _menu_cta(args: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return cta.to_dict() or None
 
 
-def _menu_settings(args: Dict[str, Any]) -> Union[Unset, IVRMenuRequestSettings]:
+def _menu_settings(
+    args: Dict[str, Any],
+    current: Optional[Dict[str, Any]] = None,
+) -> Union[Unset, Dict[str, Any]]:
     """IVR settings for the immediate CTA, or UNSET when none were asked for.
 
-    A pre-CTA setting without a CTA to act on has no effect at call time, so
-    it is refused here rather than silently accepted.
+    Merges onto `current`, so a flag left out keeps the value it has.
     """
-    if args.get("confirm_input") and args.get("ask_for_input") is None:
-        raise ValueError("--confirm-input requires --ask-for-input")
-    if args.get("pre_cta_method") is not None and args.get("pre_cta_url") is None:
-        raise ValueError("--pre-cta-method requires --pre-cta-url")
-    if args.get("post_cta_method") is not None and args.get("post_cta_url") is None:
-        raise ValueError("--post-cta-method requires --post-cta-url")
-    cta = _menu_cta(args)
-    if args.get("pre_cta_url") is not None and cta is None:
-        raise ValueError(
-            "--pre-cta-url guards a CTA, so it needs one of "
-            "--phone, --devices, --appusers, --teams or --webhook"
-        )
-    if args.get("ask_for_input") is not None and cta is None:
-        raise ValueError(
-            "--ask-for-input collects data for a CTA, so it needs one of "
-            "--phone, --devices, --appusers, --teams or --webhook"
-        )
-    if args.get("no_speak_greeting") and cta is None:
-        raise ValueError(
-            "--no-speak-greeting orders the greeting against a CTA, so it "
-            "needs one of --phone, --devices, --appusers, --teams or --webhook"
-        )
-    settings = IVRMenuRequestSettings()
+    merged: Dict[str, Any] = dict(current or {})
+    asked = False
     for arg_key, settings_key in PRE_POST_CTA_SETTINGS.items():
         value = args.get(arg_key, None)
         if value is not None:
-            settings[settings_key] = value
+            merged[settings_key] = value
+            asked = True
+    cta = _menu_cta(args)
     if cta is not None:
-        settings["cta"] = cta
+        merged["cta"] = cta
+        asked = True
     if args.get("no_speak_greeting"):
-        settings["speak_greeting"] = False
+        merged["speak_greeting"] = False
+        asked = True
     if args.get("ask_for_input") is not None:
-        settings["ask_for_input"] = args["ask_for_input"]
+        merged["ask_for_input"] = args["ask_for_input"]
+        asked = True
     if args.get("confirm_input"):
-        settings["confirm_input"] = True
-    if not settings.additional_properties:
+        merged["confirm_input"] = True
+        asked = True
+    if not asked:
         return UNSET
-    return settings
+    if merged.get("confirm_input") and merged.get("ask_for_input") is None:
+        raise ValueError("--confirm-input requires --ask-for-input")
+    if (
+        merged.get("callback_url_method") is not None
+        and merged.get("callback_url") is None
+    ):
+        raise ValueError("--pre-cta-method requires --pre-cta-url")
+    if (
+        merged.get("status_callback_url_method") is not None
+        and merged.get("status_callback_url") is None
+    ):
+        raise ValueError("--post-cta-method requires --post-cta-url")
+    if merged.get("cta") is None:
+        if merged.get("callback_url") is not None:
+            raise ValueError(
+                "--pre-cta-url guards a CTA, so it needs one of "
+                "--phone, --devices, --appusers, --teams or --webhook"
+            )
+        if merged.get("ask_for_input") is not None:
+            raise ValueError(
+                "--ask-for-input collects data for a CTA, so it needs one of "
+                "--phone, --devices, --appusers, --teams or --webhook"
+            )
+        if merged.get("speak_greeting") is False:
+            raise ValueError(
+                "--no-speak-greeting orders the greeting against a CTA, so it "
+                "needs one of --phone, --devices, --appusers, --teams or --webhook"
+            )
+    return merged
 
 
 def ivrs_create(args: Dict[str, Any]) -> Response[IVRMenuResponse]:
+    settings = _menu_settings(args)
     return v1_ivr_create.sync_detailed(
         client=jaxl_api_client(
             JaxlApiModule.CALL,
@@ -141,7 +165,46 @@ def ivrs_create(args: Dict[str, Any]) -> Response[IVRMenuResponse]:
         json_body=IVRMenuRequest(
             name=args["message"],
             hangup=args.get("hangup", False),
-            settings=_menu_settings(args),
+            settings=(
+                UNSET
+                if isinstance(settings, Unset)
+                else IVRMenuRequestSettings.from_dict(settings)
+            ),
+        ),
+    )
+
+
+def ivrs_update(args: Dict[str, Any]) -> Response[Union[Any, IVRMenuResponse]]:
+    """Update an existing IVR.
+
+    Current settings are read back and merged with the flags given.
+    """
+    client = jaxl_api_client(
+        JaxlApiModule.CALL,
+        credentials=args.get("credentials", None),
+        auth_token=args.get("auth_token", None),
+    )
+    existing = v1_ivr_retrieve.sync_detailed(args["ivr"], client=client)
+    menu = existing.parsed
+    if menu is None:
+        return cast(Response[Union[Any, IVRMenuResponse]], existing)
+    current = (
+        dict(menu.settings.additional_properties)
+        if not isinstance(menu.settings, Unset)
+        else {}
+    )
+    settings = _menu_settings(args, current=current)
+    return v1_ivr_partial_update.sync_detailed(
+        args["ivr"],
+        client=client,
+        json_body=PatchedIVRMenuRequest(
+            name=args.get("message") or menu.name,
+            hangup=menu.hangup,
+            settings=(
+                UNSET
+                if isinstance(settings, Unset)
+                else PatchedIVRMenuRequestSettings.from_dict(settings)
+            ),
         ),
     )
 
@@ -307,6 +370,66 @@ def add_menu_cta_flags(
     return section
 
 
+MENU_SETTINGS_KEYS = [
+    "pre_cta_url",
+    "pre_cta_method",
+    "post_cta_url",
+    "post_cta_method",
+    "ask_for_input",
+    "confirm_input",
+]
+
+
+def add_menu_settings_flags(parser: argparse.ArgumentParser) -> None:
+    """The webhooks and caller input that surround an immediate CTA."""
+
+    pre_cta = parser.add_argument_group(
+        "pre-CTA settings",
+        "Run before the CTA. Each needs a CTA flag above.",
+    )
+    pre_cta.add_argument(
+        "--ask-for-input",
+        required=False,
+        default=None,
+        help='Prompt for digits. Jaxl appends ", followed by star sign"',
+    )
+    pre_cta.add_argument(
+        "--confirm-input",
+        action="store_true",
+        help="Repeat the input back to confirm. Needs --ask-for-input",
+    )
+    pre_cta.add_argument(
+        "--pre-cta-url",
+        required=False,
+        default=None,
+        help="Webhook before the CTA. Proceeds only on 200 OK",
+    )
+    pre_cta.add_argument(
+        "--pre-cta-method",
+        required=False,
+        default=None,
+        choices=["GET", "POST"],
+        help="Method for --pre-cta-url. Default: POST",
+    )
+    status_callback = parser.add_argument_group(
+        "status callback (post-CTA)",
+        "Fires once the call ends. Needs no CTA.",
+    )
+    status_callback.add_argument(
+        "--post-cta-url",
+        required=False,
+        default=None,
+        help="Webhook invoked with the finished call's metadata",
+    )
+    status_callback.add_argument(
+        "--post-cta-method",
+        required=False,
+        default=None,
+        choices=["GET", "POST"],
+        help="Method for --post-cta-url. Default: POST",
+    )
+
+
 def _options_subparser(parser: argparse.ArgumentParser) -> None:
     """Returns ivr options resource subparser."""
     subparsers = parser.add_subparsers(dest="action", required=True)
@@ -403,64 +526,37 @@ def _subparser(parser: argparse.ArgumentParser) -> None:
         help="Whether to hangup after speaking out the message. Default: False.",
     )
     add_menu_cta_flags(ivrs_create_parser)
-    pre_cta = ivrs_create_parser.add_argument_group(
-        "pre-CTA settings",
-        "Run before the CTA. Each needs a CTA flag above.",
-    )
-    pre_cta.add_argument(
-        "--ask-for-input",
-        required=False,
-        default=None,
-        help='Prompt for digits. Jaxl appends ", followed by star sign"',
-    )
-    pre_cta.add_argument(
-        "--confirm-input",
-        action="store_true",
-        help="Repeat the input back to confirm. Needs --ask-for-input",
-    )
-    pre_cta.add_argument(
-        "--pre-cta-url",
-        required=False,
-        default=None,
-        help="Webhook before the CTA. Proceeds only on 200 OK",
-    )
-    pre_cta.add_argument(
-        "--pre-cta-method",
-        required=False,
-        default=None,
-        choices=["GET", "POST"],
-        help="Method for --pre-cta-url. Default: POST",
-    )
-    status_callback = ivrs_create_parser.add_argument_group(
-        "status callback (post-CTA)",
-        "Fires once the call ends. Needs no CTA.",
-    )
-    status_callback.add_argument(
-        "--post-cta-url",
-        required=False,
-        default=None,
-        help="Webhook invoked with the finished call's metadata",
-    )
-    status_callback.add_argument(
-        "--post-cta-method",
-        required=False,
-        default=None,
-        choices=["GET", "POST"],
-        help="Method for --post-cta-url. Default: POST",
-    )
+    add_menu_settings_flags(ivrs_create_parser)
     ivrs_create_parser.set_defaults(
         func=ivrs_create,
-        _arg_keys=[
-            "message",
-            "hangup",
-            "pre_cta_url",
-            "pre_cta_method",
-            "post_cta_url",
-            "post_cta_method",
-            "no_speak_greeting",
-            "ask_for_input",
-            "confirm_input",
-        ]
+        _arg_keys=["message", "hangup", "no_speak_greeting"]
+        + MENU_SETTINGS_KEYS
+        + MENU_CTA_KEYS,
+    )
+
+    # update ivr subparser
+    ivrs_update_parser = subparsers.add_parser(
+        "update",
+        help="Update an existing IVR",
+    )
+    ivrs_update_parser.add_argument(
+        "--ivr",
+        required=True,
+        type=int,
+        help="ID of the IVR to update, from `jaxl ivrs list`",
+    )
+    ivrs_update_parser.add_argument(
+        "--message",
+        required=False,
+        default=None,
+        help="Rename the IVR. Left out, it keeps the name it has",
+    )
+    add_menu_cta_flags(ivrs_update_parser)
+    add_menu_settings_flags(ivrs_update_parser)
+    ivrs_update_parser.set_defaults(
+        func=ivrs_update,
+        _arg_keys=["ivr", "message", "no_speak_greeting"]
+        + MENU_SETTINGS_KEYS
         + MENU_CTA_KEYS,
     )
 
