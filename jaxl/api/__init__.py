@@ -281,7 +281,7 @@ jaxl calls add --call-id 1234 --email <someone@mycompany.com>
 
 ### Remove External Phone Number from an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 ```bash
 jaxl calls remove --call-id 1234 --e164 +CC<Mobile Number>
@@ -289,7 +289,7 @@ jaxl calls remove --call-id 1234 --e164 +CC<Mobile Number>
 
 ### Remove Agent from an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 ```bash
 jaxl calls remove --call-id 1234 --email <someone@mycompany.com>
@@ -319,7 +319,7 @@ jaxl calls dtmf --call-id 1234 --digits "4521#"
 
 ### Play Audio File in an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 ```bash
 jaxl calls play --call-id 1234 --audio /path/to/a/file/on/local/disk/or/public/url
@@ -329,7 +329,7 @@ jaxl calls play --call-id 1234 --audio /path/to/a/file/on/local/disk/or/public/u
 
 ### Mute a Participant in an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 Mute a specific cellular user in a call.
 
@@ -345,7 +345,7 @@ jaxl calls mute --call-id 1235 --email <someone@mycompany.com>
 
 ### Unmute a Participant in an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 Unmute a specific cellular user in a call.
 
@@ -361,7 +361,7 @@ jaxl calls unmute --call-id 1235 --email <someone@mycompany.com>
 
 ### Hold a Participant in an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 Put a cellular user on-hold in a call
 
@@ -377,7 +377,7 @@ jaxl calls hold --call-id 1235 --email <someone@mycompany.com>
 
 ### Unhold a Participant in an Active Call
 
-> **Coming soon** — documented ahead of the backend: this command is not in the CLI yet and there is no server-side participant control behind it today (tracked as F-193 in the Jaxl backend). Use `jaxl calls transfer` / `hangup` meanwhile.
+> **Coming soon** — this command is not in the CLI yet. Use `jaxl calls transfer` / `hangup` meanwhile.
 
 Unhold a cellular user in a call
 
