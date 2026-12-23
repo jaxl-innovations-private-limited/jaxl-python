@@ -79,8 +79,8 @@ class TestHandoffsCreate(unittest.TestCase):
         words, and Jaxl's names stop being accepted for it -- so a client
         that checked the outgoing value against Jaxl's set would refuse the
         only words that application takes. The refusal has to come from the
-        server, which answers an unrecognised word with a 400 listing the
-        words it does accept.
+        server, which answers an unrecognised word with a 400 that names
+        neither the word nor the set it would accept.
         """
         args = self._valid()
         args["role"] = "manager"
@@ -101,7 +101,7 @@ class TestHandoffsCreate(unittest.TestCase):
         self.assertIs(client.call_args.kwargs["set_org_id"], False)
 
     def test_no_auth_token_is_required(self) -> None:
-        """App credential alone: the view reads `request.auth`, never `.user`."""
+        """The app credential alone authenticates this call."""
         client, _ = self._call(self._valid())
         self.assertIs(client.call_args.kwargs["require_auth_token"], False)
 
@@ -120,10 +120,10 @@ class TestHandoffsCreate(unittest.TestCase):
 class TestWhatComesBackFromTheServer(unittest.TestCase):
     """`200` and `400` are both parsed; anything else is handed over unread.
 
-    The 400 is an `AppHandoffError`, which names the role as a field rather
-    than only inside the English of `detail`. That is what these assert: the
-    role arrives off that field, on a refusal as well as on a success, so a
-    caller never needs a regular expression over our wording.
+    The 400 is an `AppHandoffError`, and it carries one field: `detail`.
+    A refusal names nothing else -- not the role the member already holds,
+    not the words the application accepts. The 200 still reports the role,
+    so that is the one place a caller reads it from.
     """
 
     def _response(self, status: int, body: Any) -> Any:
@@ -156,11 +156,9 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
     def test_the_response_names_the_employment_row(self) -> None:
         """`org_employee_id` is the id the employee list reports, joinable.
 
-        It replaced an AppUser id, which the first integrator matched
-        against that list and found nothing: the list is keyed on the
-        employment row, so the old number looked up to nobody. Asserting
-        the field by name makes a regeneration that brings it back fail
-        here, rather than in a partner's lookup.
+        That list is keyed on the employment row and not on the user, so
+        asserting the field by name makes a regeneration that returns a
+        different id fail here rather than in a caller's lookup.
         """
         out = self._response(
             200,
@@ -175,43 +173,45 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
         self.assertEqual(out.parsed.org_employee_id, 5678)
         self.assertFalse(hasattr(out.parsed, "member_id"))
 
-    def test_a_role_mismatch_names_the_role_as_a_field(self) -> None:
+    def test_a_role_mismatch_is_refused_without_naming_the_role(self) -> None:
         """A role settled on an earlier handoff is refused, never applied.
 
-        Recovering is re-sending with the role the body names, so this
-        asserts that field and not `detail`, whose wording is not a
-        contract and must stay free to improve.
+        The refusal does not say which role the member holds. Asserting
+        that the model has no such field keeps a caller from growing a
+        dependency on one that the server no longer sends.
         """
         out = self._response(
             400,
-            {
-                "detail": "org_member_role does not match this member's role: PAYMENT",
-                "org_member_role": "PAYMENT",
-            },
+            {"detail": "That role is not valid for this member."},
         )
         self.assertEqual(out.status_code, 400)
         self.assertIsInstance(out.parsed, AppHandoffError)
         assert out.parsed is not None
-        self.assertEqual(out.parsed.org_member_role, "PAYMENT")
+        self.assertEqual(out.parsed.detail, "That role is not valid for this member.")
+        self.assertFalse(hasattr(out.parsed, "org_member_role"))
 
-    def test_a_refusal_with_no_role_to_report_carries_none(self) -> None:
-        """One shape for every refusal, so the key is there holding null.
+    def test_a_refusal_carrying_an_unknown_key_still_parses(self) -> None:
+        """A server sending more than `detail` does not break this client.
 
-        A removed member is refused rather than resurrected, and no role is
-        the answer to that -- a uniform body with a null in it is easier to
-        consume than one whose keys depend on which refusal came back.
+        A removed member is refused rather than resurrected, and that
+        refusal says only that. The extra key here is the role a server on
+        the previous shape still sends: it has to land somewhere harmless
+        instead of raising, so this client can ship ahead of that server.
         """
         out = self._response(
             400,
             {
                 "detail": "That member was removed from this organization.",
-                "org_member_role": None,
+                "org_member_role": "MEMBER",
             },
         )
         self.assertEqual(out.status_code, 400)
         self.assertIsInstance(out.parsed, AppHandoffError)
         assert out.parsed is not None
-        self.assertIsNone(out.parsed.org_member_role)
+        self.assertEqual(
+            out.parsed.detail, "That member was removed from this organization."
+        )
+        self.assertEqual(out.parsed.additional_properties, {"org_member_role": "MEMBER"})
 
     def test_a_new_org_is_refused_unless_the_owner_is_the_member(self) -> None:
         """A new tenant is opened by its own owner, or not at all.
@@ -219,21 +219,19 @@ class TestWhatComesBackFromTheServer(unittest.TestCase):
         Without the rule one request could name an owner who has never
         heard of Jaxl and a different member, and create both: a tenant
         exists, somebody is working inside it, and the person it belongs to
-        was never involved. Nothing is written. The refusal reports no role
-        because no member was provisioned to have one, so it needs no new
-        body -- the same `AppHandoffError` carries it with the field null.
+        was never involved. Nothing is written, and the refusal is the same
+        one-field `AppHandoffError` every other refusal uses.
         """
         out = self._response(
             400,
-            {
-                "detail": "A new organization must be created by its own owner.",
-                "org_member_role": None,
-            },
+            {"detail": "A new organization must be created by its own owner."},
         )
         self.assertEqual(out.status_code, 400)
         self.assertIsInstance(out.parsed, AppHandoffError)
         assert out.parsed is not None
-        self.assertIsNone(out.parsed.org_member_role)
+        self.assertEqual(
+            out.parsed.detail, "A new organization must be created by its own owner."
+        )
 
     def test_a_refusal_is_not_raised(self) -> None:
         """`raise_on_unexpected_status` is False, so the caller decides."""

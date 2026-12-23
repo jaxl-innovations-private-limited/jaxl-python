@@ -43,7 +43,7 @@ def _run(
     return code, out.getvalue(), message
 
 
-REFUSAL = {"detail": "Role is PAYMENT.", "org_member_role": "PAYMENT"}
+REFUSAL = {"detail": "That role is not valid for this member."}
 
 
 class TestARefusedHandoffFails(unittest.TestCase):
@@ -54,7 +54,7 @@ class TestARefusedHandoffFails(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertEqual(out, "")
         self.assertIn("HTTP 400", message)
-        self.assertIn('"org_member_role":"PAYMENT"', message)
+        self.assertIn('"detail":"That role is not valid for this member."', message)
 
     def test_a_success_is_unchanged(self) -> None:
         code, out, _ = _run(

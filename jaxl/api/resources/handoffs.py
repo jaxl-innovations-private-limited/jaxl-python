@@ -40,8 +40,8 @@ def _require_email(email: str) -> str:
     """Lowercase, because mixed case hashes to a second user.
 
     The shape is checked here because the server answers a malformed
-    address with DRF's own `{field: [...]}` body, which this client cannot
-    parse: `AppHandoffError` requires `detail`, so it raises instead of
+    address with a field-keyed body this client cannot parse:
+    `AppHandoffError` requires `detail`, so it raises instead of
     reporting what went wrong.
     """
     if email != email.lower():
@@ -106,11 +106,11 @@ def _subparser(parser: argparse.ArgumentParser) -> None:
         required=True,
         help="The member's role, in your application's own vocabulary. "
         + "Which words are legal belongs to the application, so nothing is "
-        + "checked here: an unrecognised word is a 400 that lists the words "
-        + "your application accepts. An application without its own words "
-        + "takes Jaxl's, where MEMBER is the ordinary agent and PAYMENT is "
-        + "the org manager. For the owner, send the role they already hold "
-        + "and repeat the owner's address above.",
+        + "checked here: an unrecognised word is a 400 that names neither "
+        + "the word nor the words your application accepts. An application "
+        + "without its own words takes Jaxl's, where MEMBER is the ordinary "
+        + "agent. For the owner, send the role they already hold and repeat "
+        + "the owner's address above.",
     )
     create_parser.set_defaults(
         func=handoffs_create,

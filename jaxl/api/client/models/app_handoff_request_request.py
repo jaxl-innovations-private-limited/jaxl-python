@@ -26,8 +26,8 @@ class AppHandoffRequestRequest:
             the organization; refused with 400 otherwise.
         org_member_role (str): The member's role. Required. Which words are accepted depends on the
             application: by default Jaxl's own role names, or the application's own vocabulary where
-            one is configured. A 400 on an unrecognised word lists the words that application
-            accepts.
+            one is configured. An unrecognised word is refused with a 400 that does not name the
+            accepted words.
     """
 
     org_owner_email: str

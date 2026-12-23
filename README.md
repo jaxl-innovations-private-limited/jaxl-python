@@ -700,16 +700,17 @@ the ticket crosses that hop, and it is worth nothing seconds later.
   is one organization. **A new organization is only created by handing over its own
   owner** — until then, `--member-email` must be the same address, else a `400`.
 - `--role` is a word in **your application's own vocabulary** and nothing is checked here.
-  An unknown word is a `400` whose `detail` lists the words yours accepts. An application
-  with no words of its own takes Jaxl's: `MEMBER` the ordinary agent, `PAYMENT` the org
-  manager and the widest of them; see `jaxl handoffs create -h`.
+  An application with no words of its own takes Jaxl's, of which `MEMBER` is the
+  ordinary agent.
 - **A role is settled on the first handoff and never changes.** Later handoffs are logins;
-  a different role is a `400` naming the role they already hold, so re-send that one.
-  Read `org_member_role`, never `detail` — its wording is not a contract.
+  the same role again succeeds, a different one is a `400`.
+- **A refusal names nothing.** The `400` carries `detail` alone — English, for a human
+  reading a log, and not a contract. It does not name the role they hold or the words your
+  application takes, so do not parse it and do not retry on a guess.
 - **An owner can answer `200` with a role you did not send**, reporting the role they
-  really hold. So render `org_member_role` from the answer, never your own form value.
-- Not every refusal names a role. An unknown word, a removed member, and `PAYMENT` where
-  the payments app is not installed all carry `null`.
+  really hold. So render `org_member_role` from the answer, never your own form value. For
+  an organization this command created, that role is the ordinary one; for one that already
+  existed in Jaxl, send the role they hold there.
 - `org_employee_id` is the employment row's `id` — join on it directly in the
   organization's employee list. It is not the AppUser id; that one reaches you anyway,
   as `app.user.app_user_id` in the context the ticket buys.
