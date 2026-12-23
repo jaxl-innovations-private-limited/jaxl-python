@@ -331,7 +331,12 @@ def _start_server(
         wss[call_id] = ws
 
         # pylint: disable=too-many-nested-blocks
-        await app.on_stream_connect(call_id)
+        try:
+            await app.on_stream_connect(call_id)
+        except BaseException:
+            if wss.get(call_id) is ws:
+                del wss[call_id]
+            raise
         try:
             while True:
                 try:
@@ -344,6 +349,11 @@ def _start_server(
                     # read — exit cleanly. (Scoped to the receive so a genuine
                     # error in a handler below still surfaces.)
                     break
+                if wss.get(call_id) is not ws:
+                    # Superseded by a replacement stream for the same call_id;
+                    # ignore late inbound frames so old audio/marks cannot leak
+                    # into the active stream.
+                    continue
                 data = json.loads(raw)
                 ev = data["event"]
                 if ev == "media":
@@ -421,7 +431,7 @@ def _start_server(
             pass
         finally:
             try:
-                if call_id in wss:
+                if wss.get(call_id) is ws:
                     del wss[call_id]
                 if ws.client_state != WebSocketState.DISCONNECTED:
                     try:

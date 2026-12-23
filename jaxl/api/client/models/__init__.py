@@ -147,6 +147,8 @@ from .paginated_organization_group_response_list import (
 from .paginated_organization_list import PaginatedOrganizationList
 from .paginated_organization_provider_list import PaginatedOrganizationProviderList
 from .paginated_phone_number_list import PaginatedPhoneNumberList
+from .patched_ivr_menu_request import PatchedIVRMenuRequest
+from .patched_ivr_menu_request_settings import PatchedIVRMenuRequestSettings
 from .patched_ivr_options_update_request import PatchedIVROptionsUpdateRequest
 from .patched_phone_number_update_request import PatchedPhoneNumberUpdateRequest
 from .patched_phone_number_update_request_frontdesk import (
@@ -204,6 +206,7 @@ from .v1_customer_consumables_retrieve_currency import (
     V1CustomerConsumablesRetrieveCurrency,
 )
 from .v1_ivr_list_duration import V1IvrListDuration
+from .v1_ivr_retrieve_duration import V1IvrRetrieveDuration
 from .v1_kyc_list_iso_country import V1KycListIsoCountry
 from .v1_kyc_list_provider_status_item import V1KycListProviderStatusItem
 from .v1_kyc_list_resource import V1KycListResource
@@ -361,6 +364,8 @@ __all__ = (
     "PaginatedOrganizationList",
     "PaginatedOrganizationProviderList",
     "PaginatedPhoneNumberList",
+    "PatchedIVRMenuRequest",
+    "PatchedIVRMenuRequestSettings",
     "PatchedIVROptionsUpdateRequest",
     "PatchedPhoneNumberUpdateRequest",
     "PatchedPhoneNumberUpdateRequestFrontdesk",
@@ -412,6 +417,7 @@ __all__ = (
     "V1CampaignListStatusItem",
     "V1CustomerConsumablesRetrieveCurrency",
     "V1IvrListDuration",
+    "V1IvrRetrieveDuration",
     "V1KycListIsoCountry",
     "V1KycListProviderStatusItem",
     "V1KycListResource",
