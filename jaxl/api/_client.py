@@ -324,15 +324,23 @@ def jaxl_api_client(
     credentials: Optional[ApiCredentials] = None,
     auth_token: Optional[str] = None,
     set_org_id: bool = True,
+    require_auth_token: bool = True,
 ) -> "AuthenticatedClient":
-    """Returns JaxlApiClient with auth token and device id preset."""
+    """Returns JaxlApiClient with auth token and device id preset.
+
+    `require_auth_token=False` is for endpoints authenticated by the App
+    credential alone, which carry no user: their `security` asks for
+    X-JAXL-API-KEY and X-JAXL-API-TOKEN only. Then no auth token is read and
+    none is sent, rather than a caller having to invent one.
+    """
     attestation = attest()
     auth_token = auth_token or os.environ.get("JAXL_API_AUTH_TOKEN", None)
     client = JaxlApiClient(_api_root(module), credentials=credentials)
     assert attestation is not None, "Missing attestation"
-    assert auth_token is not None, "Missing JAXL_API_AUTH_TOKEN"
     client.set_device_id(attestation["id"])
-    client.set_auth_token(auth_token)
+    if require_auth_token:
+        assert auth_token is not None, "Missing JAXL_API_AUTH_TOKEN"
+        client.set_auth_token(auth_token)
     if set_org_id:
         from jaxl.api.resources.orgs import first_org_id
 

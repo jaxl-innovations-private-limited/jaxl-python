@@ -39,6 +39,7 @@ Use Jaxl from Python code or directly via the `jaxl` command-line tool.
    - [List Consumable Payments](#list-consumable-payments)
    - [List Integrations](#list-integrations)
    - [Add an Integration](#add-an-integration)
+   - [App Handoff: Hand Your Own User Into a Jaxl Session](#app-handoff-hand-your-own-user-into-a-jaxl-session)
 3. [Jaxl Python SDK](#jaxl-python-sdk)
    - [SDK Example Usage](#sdk-example-usage)
 4. [JAXL HTTP Webhook Protocol](./SPECIFICATION.md)
@@ -53,17 +54,18 @@ Use Jaxl from Python code or directly via the `jaxl` command-line tool.
 
 ```bash
 jaxl -h
-usage: jaxl [-h] {accounts,apps,calls,campaigns,devices,integrations,ivrs,kycs,members,messages,notifications,orgs,payments,phones,teams} ...
+usage: jaxl [-h] {accounts,apps,calls,campaigns,devices,handoffs,integrations,ivrs,kycs,members,messages,notifications,orgs,payments,phones,teams} ...
 
 Jaxl CLI
 
 positional arguments:
-  {accounts,apps,calls,campaigns,devices,integrations,ivrs,kycs,members,messages,notifications,orgs,payments,phones,teams}
+  {accounts,apps,calls,campaigns,devices,handoffs,integrations,ivrs,kycs,members,messages,notifications,orgs,payments,phones,teams}
     accounts            Manage Accounts
     apps                Manage Apps for Webhooks and Streaming audio/speech/transcriptions.
     calls               Manage Calls (Domestic & International Cellular, App-to-App)
     campaigns           Manage Campaigns
     devices             Manage Devices
+    handoffs            Hand a partner's own user over to a Jaxl session
     integrations        Manage Integrations
     ivrs                Manage IVRs (Interactive Voice Response)
     kycs                Manage KYCs
@@ -888,6 +890,56 @@ Supported providers are `shopify`, `shiprocket`, `shiprocket_delivery`, `exotel`
 `twilio`, `stripe`, `stripe_subscription`, `salesmax`, `nimbuspost`, `kwik_engage`,
 `cashfree_checkout` and `gokwik_checkout`.
 Each provider takes its own `--<provider>-...` flags, see `jaxl integrations create -h`.
+
+### App Handoff: Hand Your Own User Into a Jaxl Session
+
+```bash
+jaxl handoffs create \
+  --owner-email owner@example.com \
+  --member-email agent@example.com \
+  --role MEMBER
+```
+
+```json
+{
+  "ticket": "<one-shot ticket>",
+  "organization_id": 1234,
+  "org_employee_id": 5678,
+  "org_member_role": "MEMBER"
+}
+```
+
+Call one of two: your **server** gets the `ticket`, your **browser** redeems it at
+`POST /v1/apps/context/` with `{"handoff_ticket": "<ticket>"}` for the session. Only
+the ticket crosses that hop, and it is worth nothing seconds later.
+
+- Valid for seconds, works once. Mint it immediately before rendering the page that
+  carries it, never before a redirect.
+- Needs only `JAXL_API_CREDENTIALS`, and it must be a server-side credential.
+- The user, the organization and the membership are created if missing. A member you
+  removed earlier is refused, not re-added.
+- Both addresses must be lowercase, and `--owner-email` names the organization: one owner
+  is one organization. **A new organization is only created by handing over its own
+  owner** — until then, `--member-email` must be the same address, else a `400`.
+- `--role` is a word in **your application's own vocabulary** and nothing is checked here.
+  An application with no words of its own takes Jaxl's, of which `MEMBER` is the
+  ordinary agent.
+- **A role is settled on the first handoff and never changes.** Later handoffs are logins;
+  the same role again succeeds, a different one is a `400`.
+- **A refusal names nothing.** The `400` carries `detail` alone — English, for a human
+  reading a log, and not a contract. It does not name the role they hold or the words your
+  application takes, so do not parse it and do not retry on a guess.
+- **An owner can answer `200` with a role you did not send**, reporting the role they
+  really hold. So render `org_member_role` from the answer, never your own form value. For
+  an organization this command created, that role is the ordinary one; for one that already
+  existed in Jaxl, send the role they hold there.
+- `org_employee_id` is the employment row's `id` — join on it directly in the
+  organization's employee list. It is not the AppUser id; that one reaches you anyway,
+  as `app.user.app_user_id` in the context the ticket buys.
+- Derive both addresses from your own session, never from user input.
+
+Not [Call Handoff](#call-handoff-transferring-a-call-out-of-your-app), which transfers a
+live call out of your app.
 
 ## Jaxl Python SDK
 
